@@ -29,6 +29,9 @@ Bàn số có nhãn hạn trên từng cung: ĐV, LNĐV, TV, LN, LNg (lưu nguy�
 
 Tháng/ngày âm được đổi từ dương lịch bằng lịch của engine. Số ngày trong tháng âm được xác định bằng cách đổi từng ngày dương.
 
+### Lỗi thường gặp
+- **`Cannot read properties of null (reading 'tinhLaSo')`** — bấm Lập lá số khi engine Pyodide chưa nạp xong (hoặc nạp lỗi). Bản mới đã chặn lỗi này và hiện thông báo “Engine đang nạp, vui lòng đợi vài giây…”. Nếu trạng thái trên thanh trên cùng là **Lỗi nạp engine** thì nguyên nhân thường là thiếu tệp Pyodide hoặc WebView quá cũ: chạy `npm run build:www` (hoặc `npm run dev`) để đóng gói lại `pyodide/`; Android cần WebView hỗ trợ WebAssembly (Android 7+).
+
 ### Chưa có trong APK
 Luận giải bằng AI (cần API key và server), kiểm toán dữ liệu, so sánh hai lá số, xuất file. Các phần này nằm trong repo gốc luangiaibysun.
 

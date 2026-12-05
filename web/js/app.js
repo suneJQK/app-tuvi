@@ -111,6 +111,7 @@ function navigate(view) {
 // ------------------------------------------------------------ tính toán
 
 function compute(birth, view) {
+  if (!state.engine) throw new Error("Engine chưa sẵn sàng, vui lòng đợi vài giây rồi thử lại.");
   const lich = state.lich || { nam: view.nam_xem, thang: view.thang_xem };
   const payload = {
     ...birth,
@@ -299,6 +300,7 @@ function bindEvents() {
   $("#form-birth").addEventListener("submit", (ev) => {
     ev.preventDefault();
     try {
+      if (!state.engine) throw new Error("Engine đang nạp, vui lòng đợi vài giây rồi bấm Lập lá số lại.");
       const birth = readBirthForm();
       const t = todayParts();
       state.selected = null;
@@ -336,7 +338,7 @@ function bindEvents() {
   });
 
   $("#btn-today").addEventListener("click", () => {
-    if (!state.birth) return;
+    if (!state.birth || !state.engine) return;
     const t = todayParts();
     state.lich = { nam: t.y, thang: t.m };
     changeView({ nam_xem: t.y, thang_xem: t.m, ngay_xem: t.d });
@@ -344,7 +346,7 @@ function bindEvents() {
 
   // ----- tab Vận hạn: lịch tháng, ngày hạn, hạn giờ
   $("#lich-thang").addEventListener("click", (ev) => {
-    if (!state.birth || !state.result) return;
+    if (!state.birth || !state.result || !state.engine) return;
     const step = ev.target.closest("[data-thang]");
     if (step) {
       const cur = state.lich || { nam: state.view.nam_xem, thang: state.view.thang_xem };
@@ -372,7 +374,7 @@ function bindEvents() {
 
   $("#han-gio").addEventListener("click", (ev) => {
     const btn = ev.target.closest("[data-gio]");
-    if (!btn || !state.birth) return;
+    if (!btn || !state.birth || !state.engine) return;
     changeView({ gio_xem: Number(btn.dataset.gio) });
     toast(`Xem hạn giờ ${CHI[Number(btn.dataset.gio) - 1]}`);
   });
@@ -456,6 +458,7 @@ function bindEvents() {
     const delBtn = ev.target.closest("[data-del]");
     if (openBtn) {
       const p = list[Number(openBtn.dataset.open)];
+      if (!state.engine) { toast("Engine đang nạp, vui lòng đợi…", true); return; }
       fillBirthForm(p.birth);
       const t = todayParts();
       state.selected = null;
