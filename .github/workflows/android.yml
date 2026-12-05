@@ -103,7 +103,7 @@ jobs:
             echo "::error title=Crash API ${{ matrix.api }}::${msg}"
           fi
           if [ -f smoke/steps.txt ]; then
-            msg=$(grep -E "^==|tap|not found|overlay windows|CRASH|No crash" smoke/steps.txt | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')
+            msg=$(grep -E "^==|tap|not found|overlay windows|waited|CRASH|No crash" smoke/steps.txt | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')
             echo "::notice title=Steps API ${{ matrix.api }}::${msg}"
           fi
           if [ -f smoke/windows.txt ]; then
