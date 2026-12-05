@@ -6,6 +6,7 @@ PKG=com.tuvi.screentranslator
 APK=app/build/outputs/apk/debug/app-debug.apk
 OUT=smoke
 mkdir -p $OUT
+exec > >(tee $OUT/steps.txt) 2>&1
 
 adb wait-for-device
 adb logcat -c
@@ -40,6 +41,8 @@ sleep 6
 adb exec-out screencap -p > $OUT/1_main.png
 
 echo "== start"
+adb shell input swipe 500 1800 500 300 300
+sleep 2
 tap_text "Bắt đầu dịch màn hình|btnStart"
 sleep 4
 adb exec-out screencap -p > $OUT/2_consent.png
@@ -51,13 +54,13 @@ adb exec-out screencap -p > $OUT/3_after_start.png
 echo "== tap bubble"
 adb shell input keyevent KEYCODE_HOME
 sleep 3
-tap_text "Dịch màn hình$" || true
+tap_text "bubbleIcon|^Dịch màn hình$" || true
 sleep 10
 adb exec-out screencap -p > $OUT/4_translated.png
 
 adb logcat -d > $OUT/logcat.txt
 # Kiểm tra dịch vụ & bong bóng nổi có đang chạy không
-adb shell dumpsys window windows | grep -iE "screentranslator" | head -20 > $OUT/windows.txt
+adb shell dumpsys window windows | grep -E "Window\{.*(screentranslator|ScreenTranslator)" | head -20 > $OUT/windows.txt
 grep -c "ScreenTranslateService" <(adb shell dumpsys activity services $PKG) > $OUT/service_running.txt || true
 adb shell dumpsys activity services $PKG > $OUT/services.txt
 if grep -qE "FATAL EXCEPTION|ANR in $PKG" $OUT/logcat.txt; then

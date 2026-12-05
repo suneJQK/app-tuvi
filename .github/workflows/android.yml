@@ -91,6 +91,7 @@ jobs:
           target: google_apis
           arch: x86_64
           disable-animations: true
+          profile: pixel_6
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           script: bash .github/scripts/smoke_test.sh
 
@@ -100,6 +101,10 @@ jobs:
           if [ -f smoke/crash.txt ]; then
             msg=$(head -60 smoke/crash.txt | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')
             echo "::error title=Crash API ${{ matrix.api }}::${msg}"
+          fi
+          if [ -f smoke/steps.txt ]; then
+            msg=$(grep -E "^==|tap|not found|CRASH|No crash" smoke/steps.txt | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')
+            echo "::notice title=Steps API ${{ matrix.api }}::${msg}"
           fi
           if [ -f smoke/windows.txt ]; then
             msg=$(echo "service entries: $(cat smoke/service_running.txt 2>/dev/null)"; cat smoke/windows.txt)
