@@ -564,3 +564,7 @@ tr.current td:first-child { border-left: 3px solid var(--gold); }
 .star-row .top b[data-an-sao] { cursor: pointer; }
 .board-hint { margin: -4px 2px 12px; }
 #view-an-sao .an-sao-index { margin-bottom: 10px; }
+
+/* Chọn giờ xem nhanh trong thẻ Hạn giờ */
+.gio-pick { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 12px; color: var(--muted); }
+.gio-pick select { flex: 1; min-width: 0; }

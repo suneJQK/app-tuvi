@@ -350,8 +350,15 @@ export function renderHanGio(result) {
         <h2>Hạn giờ · Lưu thời</h2>
         <span class="small muted">${esc(lh?.can_chi || "")} · ${esc(viewDateText(result))}</span>
       </div>
-      <p class="hint" style="margin-top:0">Tý tại cung Lưu nhật${lh?.cung_ten ? ` (${esc(lh.cung_ten)})` : ""}, thuận mỗi canh giờ một cung. Chạm một canh giờ để đổi giờ xem.</p>
+      <p class="hint" style="margin-top:0">Tý tại cung Lưu nhật${lh?.cung_ten ? ` (${esc(lh.cung_ten)})` : ""}, thuận mỗi canh giờ một cung. Chạm một canh giờ để xem hạn giờ đó.</p>
       <div class="gio-grid">${chips}</div>
+      <div class="gio-pick">
+        <span>Chọn giờ xem:</span>
+        <select id="quick-gio" aria-label="Chọn giờ xem">
+          <option value="">Không xem giờ</option>
+          ${CHI.map((c, i) => `<option value="${i + 1}" ${lt.gio_so === i + 1 ? "selected" : ""}>${c} (${GIO_LABEL[i]})</option>`).join("")}
+        </select>
+      </div>
     </div>`;
 }
 

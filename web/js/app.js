@@ -97,14 +97,19 @@ function blankBirthForm() {
 
 const VIEWS = ["la-so", "van", "cach", "an-sao", "sao", "ho-so"];
 
-function navigate(view) {
+/** Chuyển tab. Nhận cả "van" và "view-van" (data-view trong menu có tiền tố view-). */
+function navigate(name) {
+  let view = String(name || "").replace(/^view-/, "");
   if (view === "new") {
     showForm(true);
     view = "la-so";
   }
+  if (!VIEWS.includes(view)) view = "la-so";
   document.querySelectorAll(".view").forEach((v) => v.classList.toggle("active", v.id === `view-${view}`));
-  document.querySelectorAll(".fn").forEach((b) => b.classList.toggle("active", b.dataset.view === view));
-  window.scrollTo({ top: 0 });
+  document.querySelectorAll(".fn").forEach((b) => {
+    b.classList.toggle("active", String(b.dataset.view || "").replace(/^view-/, "") === view);
+  });
+  try { window.scrollTo({ top: 0 }); } catch { /* jsdom/không hỗ trợ */ }
   if (view === "ho-so") renderProfilesView();
 }
 
@@ -126,6 +131,7 @@ function compute(birth, view) {
   state.view = view;
   state.result = result;
   localStorage.setItem(KEY_LAST, JSON.stringify({ birth, view: { ...view, gio_xem: view.gio_xem || null } }));
+
   // Engine được nạp lại mỗi lần mở app, còn dữ liệu tra cứu (tài liệu an sao, lịch) lấy từ engine
   // hiện hành nên chỉ cần giữ lá số gần nhất; xem thêm "npm run dev" để preview tự cập nhật.
   renderAll();
@@ -170,7 +176,7 @@ function renderAll() {
   $("#han-strip-slot").innerHTML = renderHanStrip(r);
 
   $("#v-date").value = isoDate(state.view.nam_xem, state.view.thang_xem, state.view.ngay_xem);
-  $("#v-gio").value = state.view.gio_xem || "";
+  $("#v-gio").value = state.view.gio_xem != null ? String(state.view.gio_xem) : "";
   $("#lich-thang").innerHTML = renderLichThang(r);
   $("#han-cards").innerHTML = renderHanCards(r);
   $("#han-gio").innerHTML = renderHanGio(r);
@@ -382,6 +388,13 @@ function bindEvents() {
       state.lich = { nam: y, thang: m };
       changeView({ nam_xem: y, thang_xem: m, ngay_xem: d });
     }
+  });
+
+  $("#han-gio").addEventListener("change", (ev) => {
+    if (ev.target.id !== "quick-gio" || !state.birth || !state.engine) return;
+    const value = ev.target.value ? Number(ev.target.value) : null;
+    changeView({ gio_xem: value });
+    if (value) toast(`Xem hạn giờ ${CHI[value - 1]}`);
   });
 
   $("#han-gio").addEventListener("click", (ev) => {

@@ -30,7 +30,11 @@ Bàn số có nhãn hạn trên từng cung: ĐV, LNĐV, TV, LN, LNg (lưu nguy�
 
 Tháng/ngày âm được đổi từ dương lịch bằng lịch của engine. Số ngày trong tháng âm được xác định bằng cách đổi từng ngày dương.
 
+### Kiểm thử giao diện
+`tests/ui.test.mjs` chạy app thật trong DOM (jsdom) với engine Pyodide thật: chuyển tab, lập lá số, chọn giờ xem (Lưu thời), lịch tháng, lưu/mở hồ sơ, tài liệu an sao — nhờ đó bắt được cả lỗi chỉ xuất hiện khi bấm nút.
+
 ### Lỗi thường gặp
+- **Menu ⚙ bấm không chuyển tab / không vào được Vận hạn để chọn giờ xem** — đã sửa: `navigate()` nhận cả `"van"` và `"view-van"`.
 - **`Cannot read properties of null (reading 'tinhLaSo')`** — bấm Lập lá số khi engine Pyodide chưa nạp xong (hoặc nạp lỗi). Bản mới đã chặn lỗi này và hiện thông báo “Engine đang nạp, vui lòng đợi vài giây…”. Nếu trạng thái trên thanh trên cùng là **Lỗi nạp engine** thì nguyên nhân thường là thiếu tệp Pyodide hoặc WebView quá cũ: chạy `npm run build:www` (hoặc `npm run dev`) để đóng gói lại `pyodide/`; Android cần WebView hỗ trợ WebAssembly (Android 7+).
 
 ### Chưa có trong APK
