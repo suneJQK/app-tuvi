@@ -16,13 +16,20 @@ adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS 2>/dev/null || tru
 
 tap_text() { # tap_text "<regex on text or resource-id>"
   local pattern="$1"
+  local attempt
+  for attempt in 1 2 3 4; do
+  rm -f $OUT/ui.xml
+  adb shell rm -f /sdcard/ui.xml
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
   adb pull /sdcard/ui.xml $OUT/ui.xml >/dev/null 2>&1
   local bounds
   bounds=$(python3 - "$pattern" <<'PY'
 import re,sys
 pat=re.compile(sys.argv[1])
-xml=open('smoke/ui.xml',encoding='utf-8').read()
+try:
+    xml=open('smoke/ui.xml',encoding='utf-8').read()
+except OSError:
+    sys.exit(0)
 for node in re.findall(r'<node [^>]*>', xml):
     t=re.search(r' text="([^"]*)"',node).group(1)
     rid=re.search(r'resource-id="([^"]*)"',node).group(1)
@@ -32,6 +39,8 @@ for node in re.findall(r'<node [^>]*>', xml):
 PY
 )
   if [ -n "$bounds" ]; then echo "tap '$pattern' at $bounds"; adb shell input tap $bounds; return 0; fi
+  sleep 3
+  done
   echo "not found: $pattern"; return 1
 }
 

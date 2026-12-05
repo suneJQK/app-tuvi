@@ -113,35 +113,50 @@ class TranslationOverlayView(
 
             val base = RectF(originals[index])
             base.intersect(screen)
-            val start = (b.lineHeight * 0.82f).coerceIn(minText, maxText)
+            val start = (b.lineHeight * 0.9f).coerceIn(minText, maxText)
 
-            // 1) Vừa trong khung gốc
-            var result = fit(b.translated, base.width(), base.height(), start)
+            // Vùng có thể nới: sang phải tới vật cản gần nhất / mép màn hình
+            var maxRight = screen.right - gap
+            for (o in obstacles) {
+                if (o.top < base.bottom && o.bottom > base.top && o.left >= base.right - pad) {
+                    maxRight = min(maxRight, o.left - gap)
+                }
+            }
+            val wide = RectF(base).apply { right = max(base.right, maxRight) }
+            // ... và xuống dưới tới vật cản gần nhất / mép màn hình
+            var maxBottom = screen.bottom - gap
+            for (o in obstacles) {
+                if (o.left < wide.right && o.right > wide.left && o.top >= base.bottom - pad) {
+                    maxBottom = min(maxBottom, o.top - gap)
+                }
+            }
+            val tall = RectF(wide).apply { bottom = max(base.bottom, maxBottom) }
+
+            // Với mỗi cỡ chữ (từ lớn đến nhỏ) thử: khung gốc → nới ngang → nới ngang + dọc.
+            // Chọn cỡ lớn nhất đặt vừa → chữ dễ đọc, các bản dịch có cỡ chữ đồng đều hơn.
+            // Giai đoạn 1 chỉ nới ngang (giữ 1 hàng như chữ gốc) với cỡ chữ ≥ 75%;
+            // giai đoạn 2 mới cho phép xuống dòng vào khoảng trống bên dưới.
+            var result: StaticLayout? = null
             var rect = RectF(base)
-
-            // 2) Nới sang phải đến vật cản gần nhất / mép màn hình
-            if (result == null) {
-                var maxRight = screen.right - gap
-                for (o in obstacles) {
-                    if (o.top < base.bottom && o.bottom > base.top && o.left >= base.right - pad) {
-                        maxRight = min(maxRight, o.left - gap)
+            val phases = arrayOf(
+                Pair(max(minText, start * 0.75f), arrayOf(base, wide)),
+                Pair(minText, arrayOf(base, wide, tall)),
+            )
+            search@ for ((floorSize, candidates) in phases) {
+                var size = start
+                while (size >= floorSize) {
+                    for (candidate in candidates) {
+                        val lay = layoutAt(b.translated, candidate.width(), candidate.height(), size)
+                        if (lay != null) {
+                            result = lay
+                            rect = RectF(candidate)
+                            break@search
+                        }
                     }
+                    size -= step
                 }
-                rect.right = max(base.right, maxRight)
-                result = fit(b.translated, rect.width(), base.height(), start)
             }
-
-            // 3) Nới xuống dưới đến vật cản gần nhất / mép màn hình
-            if (result == null) {
-                var maxBottom = screen.bottom - gap
-                for (o in obstacles) {
-                    if (o.left < rect.right && o.right > rect.left && o.top >= base.bottom - pad) {
-                        maxBottom = min(maxBottom, o.top - gap)
-                    }
-                }
-                rect.bottom = max(base.bottom, maxBottom)
-                result = fit(b.translated, rect.width(), rect.height(), start)
-            }
+            if (result == null) rect = RectF(tall)
 
             val layout: StaticLayout
             var truncated = false
@@ -168,17 +183,12 @@ class TranslationOverlayView(
         dirty = false
     }
 
-    /** Tìm cỡ chữ lớn nhất (≤ start) để [text] vừa khung; null nếu cỡ nhỏ nhất vẫn không vừa. */
-    private fun fit(text: String, w: Float, h: Float, start: Float): StaticLayout? {
+    /** Dàn chữ ở cỡ [size]; null nếu không vừa khung w×h. */
+    private fun layoutAt(text: String, w: Float, h: Float, size: Float): StaticLayout? {
         if (w <= 2 * pad + dp(8f)) return null
-        var size = start
-        while (size >= minText) {
-            textPaint.textSize = size
-            val layout = makeLayout(text, innerWidth(w), Int.MAX_VALUE)
-            if (layout.height <= h - 2 * pad) return layout
-            size -= step
-        }
-        return null
+        textPaint.textSize = size
+        val layout = makeLayout(text, innerWidth(w), Int.MAX_VALUE)
+        return if (layout.height <= h - 2 * pad) layout else null
     }
 
     private fun innerWidth(w: Float) = max(1, (w - 2 * pad).toInt())
