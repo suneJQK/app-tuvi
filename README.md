@@ -49,8 +49,16 @@ capacitor.config.json
 
 ```bash
 npm install
+npm run dev        # tự build www/ và tự build lại mỗi khi sửa web/, engine/, scripts/
+```
+
+`npm run dev` phục vụ `www/` ở cổng 8098 (đổi bằng `PORT=xxxx npm run dev`), **tự build lại khi có thay đổi** và gửi header `no-store` nên trình duyệt luôn nhận bản mới nhất — dùng cho preview.
+
+Cách khác (build một lần):
+
+```bash
 npm run build:www
-python3 -m http.server 8080 --directory www   # mở http://localhost:8080
+python3 -m http.server 8080 --directory www
 ```
 
 ## Kiểm thử

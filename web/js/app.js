@@ -125,6 +125,8 @@ function compute(birth, view) {
   state.view = view;
   state.result = result;
   localStorage.setItem(KEY_LAST, JSON.stringify({ birth, view: { ...view, gio_xem: view.gio_xem || null } }));
+  // Engine được nạp lại mỗi lần mở app, còn dữ liệu tra cứu (tài liệu an sao, lịch) lấy từ engine
+  // hiện hành nên chỉ cần giữ lá số gần nhất; xem thêm "npm run dev" để preview tự cập nhật.
   renderAll();
 }
 

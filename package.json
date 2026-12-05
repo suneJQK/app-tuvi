@@ -8,7 +8,9 @@
     "build:www": "node scripts/build-www.mjs",
     "test": "node --test tests/engine.test.mjs",
     "android:sync": "npm run build:www && npx cap sync android",
-    "android:open": "npx cap open android"
+    "android:open": "npx cap open android",
+    "dev": "node scripts/dev-server.mjs",
+    "preview": "node scripts/dev-server.mjs"
   },
   "license": "UNLICENSED",
   "dependencies": {
