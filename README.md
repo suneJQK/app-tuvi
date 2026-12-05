@@ -11,9 +11,10 @@
 
 | Tab | Nội dung |
 |---|---|
-| Lá số | Form nhập (dương/âm lịch, giờ sinh, giới tính, múi giờ), tóm tắt, bàn số 12 cung 4×4, chạm cung để xem sao, đặc tính Miếu/Vượng/Đắc/Bình/Hãm, Thân/Tuần/Triệt, quan hệ cung (Tam Hợp, Xung Chiếu, Nhị Hợp, Giáp Cung) |
-| Vận hạn | Chọn **ngày xem** (và giờ xem) → hạn tại thời điểm đó: Đại vận, Lưu niên Đại vận, Tiểu vận, Lưu niên năm, **Lưu nguyệt (tháng)**, **Lưu nhật (ngày)**, **Lưu thời (giờ)**; bảng 10 năm, dòng năm xem được tô sáng |
-| Cách cục | Cách Cục khớp lá số kèm bằng chứng (cung/Địa Chi) và các modifier phá/giảm cấp |
+| Lá số | Form nhập (dương/âm lịch, giờ sinh, giới tính, múi giờ), dải hạn ngay dưới bàn số, bàn số 12 cung 4×4, chạm cung để xem sao, đặc tính Miếu/Vượng/Đắc/Bình/Hãm, Thân/Tuần/Triệt, quan hệ cung (Tam Hợp, Xung Chiếu, Nhị Hợp, Giáp Cung); **danh sách 12 cung** gập/mở ở dưới bàn để đọc đầy đủ sao trên điện thoại |
+| Tạo lá số mới | Nút **＋ Lá số mới** trên thanh trên (và cạnh nút Sửa) — xóa form, mở form trống để lập lá số khác mà không cần tải lại app |
+| Vận hạn | **Lịch tháng** chọn ngày hạn (ngày dương + ngày âm + Can Chi, chuyển tháng), chọn **giờ xem**; hạn tại thời điểm đó: Đại vận, Lưu niên Đại vận, Tiểu vận, Lưu niên năm, **Lưu nguyệt**, **Lưu nhật**, **Lưu thời**; bảng **hạn giờ** 12 canh giờ (Can Chi giờ + cung hạn, chạm để đổi giờ), mục **Cách tính hạn** giải thích từng bước Đấu quân → Lưu nguyệt → Lưu nhật → Lưu thời, bảng 10 năm |
+| Cách cục | Cách Cục khớp lá số kèm bằng chứng dạng nhóm dễ đọc (điều kiện khớp, từng quan hệ cung với mức khớp `x/y sao`, tên sao có dấu), lọc Cách cục / Phá–giảm cấp, luận giải chi tiết gập lại |
 | Danh bạ sao | Tất cả sao trên lá số, tìm kiếm, xem sao ở cung nào |
 | Hồ sơ | Lưu / mở / xóa lá số đã lập (lưu trên máy) |
 
@@ -23,7 +24,7 @@ Bàn số có nhãn hạn trên từng cung: ĐV, LNĐV, TV, LN, LNg (lưu nguy�
 - **Đấu quân năm sinh**: Địa Chi năm sinh (âm) làm tháng Giêng, nghịch đến tháng sinh (âm), rồi thuận đến giờ sinh thì dừng. Các năm sau Đấu quân thuận bàn, mỗi năm một cung.
 - **Lưu nguyệt**: tháng Giêng âm tại Đấu quân, các tháng sau thuận bàn, mỗi tháng một cung.
 - **Lưu nhật**: mồng 1 âm tại cung Lưu nguyệt, thuận, mỗi ngày một cung đến hết tháng.
-- **Lưu thời**: tại cung Lưu nhật, thuận; Tý = cung Lưu nhật, mỗi canh giờ một cung.
+- **Lưu thời (hạn giờ)**: tại cung Lưu nhật, thuận; Tý = cung Lưu nhật, mỗi canh giờ một cung. Can của giờ theo Ngũ Thử Độn (giờ Tý cùng Can với ngày), app hiển thị kèm khoảng giờ thực (Tý 23–01 … Hợi 21–23).
 - Ví dụ kiểm thử: nam 11/11/1996 giờ Tý (âm 1/10/1996) → Đấu quân Mão → tháng 1 âm 2026 ở Dậu (Phu thê).
 
 Tháng/ngày âm được đổi từ dương lịch bằng lịch của engine. Số ngày trong tháng âm được xác định bằng cách đổi từng ngày dương.

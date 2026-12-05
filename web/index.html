@@ -14,18 +14,23 @@
     <h1>Tử Vi Đẩu Số</h1>
     <span id="engine-status" class="status">Đang khởi động…</span>
     <span id="build-tag" class="status build-tag">build __BUILD__</span>
-    <button type="button" class="btn small-btn" id="btn-menu" aria-expanded="false" aria-controls="menu">⚙ Cài đặt</button>
+    <div class="topbar-actions">
+      <button type="button" class="btn small-btn primary" id="btn-new">＋ Lá số mới</button>
+      <button type="button" class="btn small-btn" id="btn-menu" aria-expanded="false" aria-controls="menu">⚙</button>
+    </div>
   </header>
 
   <div id="menu" class="menu hidden" role="dialog" aria-label="Cài đặt và chức năng">
     <div class="menu-card">
       <h2>Chức năng</h2>
+      <button class="fn" data-view="new"><i>＋</i>Tạo lá số mới</button>
       <button class="fn" data-view="view-la-so"><i>🏠</i>Lá số</button>
       <button class="fn" data-view="view-van"><i>⏳</i>Vận hạn</button>
       <button class="fn" data-view="view-cach"><i>✦</i>Cách cục</button>
       <button class="fn" data-view="view-sao"><i>★</i>Danh bạ sao</button>
       <button class="fn" data-view="view-ho-so"><i>💾</i>Hồ sơ</button>
       <button type="button" class="btn" id="btn-menu-close">Đóng</button>
+      <p class="menu-hint">Bàn số: chạm một cung để xem đủ sao và quan hệ cung.</p>
     </div>
   </div>
 
@@ -33,6 +38,10 @@
     <!-- 1. Lập lá số -->
     <section id="view-la-so" class="view active">
       <form id="form-birth" class="card form-grid" autocomplete="off">
+        <div class="card-head wide">
+          <h2>Lập lá số mới</h2>
+          <button type="button" class="btn small-btn hidden" id="btn-form-close">Đóng</button>
+        </div>
         <label class="wide">Họ tên
           <input id="f-ten" type="text" maxlength="60" placeholder="Không bắt buộc" />
         </label>
@@ -71,10 +80,21 @@
       <div id="la-so-result" class="hidden">
         <div id="birth-bar" class="birth-bar hidden">
           <span id="birth-text"></span>
-          <span class="birth-actions"><button type="button" class="btn small-btn" id="btn-edit">Sửa</button><button type="button" class="btn small-btn" id="btn-save-bar" disabled>Lưu hồ sơ</button></span>
+          <span class="birth-actions"><button type="button" class="btn small-btn" id="btn-edit">Sửa</button><button type="button" class="btn small-btn" id="btn-new-bar">Lá số mới</button><button type="button" class="btn small-btn" id="btn-save-bar" disabled>Lưu hồ sơ</button></span>
         </div>
         <div class="board-wrap" id="board-wrap"><div id="board" class="board"></div><svg id="board-lines" class="board-lines" aria-hidden="true"></svg></div>
-        
+        <div id="han-strip-slot"></div>
+        <div class="card palace-list-card">
+          <h2>Chi tiết 12 cung</h2>
+          <div id="palace-list" class="palace-list"></div>
+        </div>
+        <div class="legend-row">
+          <span class="lg"><i class="dot han-thang"></i>Lưu nguyệt</span>
+          <span class="lg"><i class="dot han-ngay"></i>Lưu nhật</span>
+          <span class="lg"><i class="dot han-gio"></i>Lưu thời</span>
+          <span class="lg"><i class="line tamhop"></i>Tam hợp</span>
+          <span class="lg"><i class="line xung"></i>Xung chiếu</span>
+        </div>
       </div>
       <div id="la-so-empty" class="card empty">Nhập ngày sinh và bấm <b>Lập lá số</b>.</div>
     </section>
@@ -95,7 +115,10 @@
             <button type="button" class="btn" id="btn-today">Hôm nay</button>
           </div>
         </form>
+        <div id="lich-thang"></div>
         <div class="card" id="han-cards"></div>
+        <div id="han-gio"></div>
+        <div id="cach-tinh"></div>
         <div id="luu-bang"></div>
         <div class="card table-card" id="van-table"></div>
       </div>

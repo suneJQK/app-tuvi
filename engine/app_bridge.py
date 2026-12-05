@@ -15,11 +15,12 @@ from __future__ import annotations
 
 import json
 from datetime import date, timedelta
+from functools import lru_cache
 from typing import Any
 
 from chart_sanitizer import normalize_engine_chart
 from tu_vi_calculator import calculate_chart
-from tuvi_engine._engine.AmDuong import ngayThangNam
+from tuvi_engine._engine.AmDuong import canChiNgay, ngayThangNam
 from tuvi_engine.engine.date_handler import normalize_birth_input
 from tuvi_engine.rules.analysis import analyze_chart
 from tuvi_engine.star_registry import star_catalog
@@ -154,6 +155,24 @@ def solar_to_lunar(d: int, m: int, y: int, tz: float) -> tuple[int, int, int]:
     return int(ld), int(lm), int(ly)
 
 
+def _safe(getter: Any) -> str | None:
+    """Chạy hàm phụ (Can Chi, lịch) — lỗi thì trả None, không làm hỏng lá số."""
+    try:
+        return str(getter())
+    except Exception:      # noqa: BLE001 - thông tin phụ, không chặn lá số
+        return None
+
+
+def _lunar_to_solar(ld: int, lm: int, ly: int, tz: float) -> tuple[int, int, int]:
+    """Âm lịch -> dương lịch (ngày, tháng, năm) bằng lịch của engine."""
+    from tuvi_engine._engine.Lich_HND import L2S
+
+    d, m, y = L2S(int(ld), int(lm), int(ly), 0, tZ=float(tz))[:3]
+    if not (1 <= int(d) <= 31 and 1 <= int(m) <= 12):
+        raise ValueError(f"Âm lịch {ld}/{lm}/{ly} không đổi được sang dương lịch")
+    return int(d), int(m), int(y)
+
+
 def dau_quan_nam_sinh(lunar_year: int, lunar_month: int, gio_idx: int) -> int:
     """Chỉ số Địa Chi (Tý=0) của Đấu quân năm sinh."""
     base = (int(lunar_year) - 4) % 12          # Địa Chi năm sinh = cung tháng Giêng
@@ -179,6 +198,27 @@ def _lunar_month_length(view: date, tz: float, ld: int, lm: int, ly: int) -> int
             break
         count += 1
     return count
+
+
+CAN_CHI_DAY_PREFIX = (("Giáp", "Ất"), ("Bính", "Đinh"), ("Mậu", "Kỷ"), ("Canh", "Tân"), ("Nhâm", "Quý"))
+
+
+def can_chi_ngay(day: Any, tz: float = 7.0) -> str:
+    """Can Chi của một ngày dương lịch (nhận ``date`` hoặc bộ ba ngày/tháng/năm)."""
+    if isinstance(day, date):
+        dd, mm, yy = day.day, day.month, day.year
+    else:
+        dd, mm, yy = day[0], day[1], day[2]
+    can, chi = canChiNgay(int(dd), int(mm), int(yy), True, tz)
+    return f"{CAN_NAMES[int(can) - 1]} {BRANCH_ORDER[int(chi) - 1]}"
+
+
+def gio_info(gio_so: int, can_ngay: int) -> dict[str, Any]:
+    """Tên giờ + Can giờ theo quy tắc Ngũ Thử Độn (giờ Tý lấy Can của ngày)."""
+    can_gio = (int(can_ngay) - 1) * 2 + (int(gio_so) - 1)
+    ten_gio = BRANCH_ORDER[int(gio_so) - 1]
+    can = CAN_NAMES[can_gio % 10]
+    return {"gio": ten_gio, "can_gio": can, "gio_label": f"{can} {ten_gio}"}
 
 
 def luu_han_theo_quy_tac(
@@ -209,7 +249,10 @@ def luu_han_theo_quy_tac(
         solar_d = view + timedelta(days=dd - ld)
         bang_ngay.append({"ngay_am": dd, "duong": solar_d.isoformat(),
                           **ten((month_start + dd - 1) % 12)})
-    bang_gio = [{"gio": BRANCH_ORDER[h - 1], "gio_so": h, **ten((day_idx + h - 1) % 12)}
+    can_ngay_xem = int(canChiNgay(view.day, view.month, view.year, True, tz)[0])
+    bang_gio = [{"gio": BRANCH_ORDER[h - 1], "gio_so": h, "can_gio": gio_info(h, can_ngay_xem)["can_gio"],
+                 "gio_label": f"{gio_info(h, can_ngay_xem)['can_gio']} {BRANCH_ORDER[h - 1]}",
+                 **ten((day_idx + h - 1) % 12)}
                 for h in range(1, 13)]
 
     chosen_thang = {"thang_am": lm, **ten((dq + lm - 1) % 12)}
@@ -220,6 +263,7 @@ def luu_han_theo_quy_tac(
     }
     nhat = {
         "ngay_am": ld, "thang_am": lm, "duong": view.isoformat(),
+        "can_chi": can_chi_ngay(view, tz),
         "cung_ten": ten(day_idx)["cung_ten"], "dia_chi": ten(day_idx)["dia_chi"],
         "bang": bang_ngay, "so_ngay_trong_thang": n_days,
         "phuong_phap": "Mồng 1 tại cung Lưu nguyệt, thuận, mỗi ngày một cung.",
@@ -227,18 +271,46 @@ def luu_han_theo_quy_tac(
     thoi = {
         "gio_so": gio_xem,
         "gio": BRANCH_ORDER[gio_xem - 1] if gio_xem else None,
+        "gio_label": gio_info(gio_xem, can_ngay_xem)["gio_label"] if gio_xem else None,
+        "can_chi_ngay": can_chi_ngay(view, tz),
         "cung_ten": ten((day_idx + gio_xem - 1) % 12)["cung_ten"] if gio_xem else None,
         "bang": bang_gio,
         "phuong_phap": "Tại cung Lưu nhật, thuận, mỗi canh giờ một cung (Tý = cung Lưu nhật).",
     }
     pal_dq = ten(dq)
+    # Các bước tính để giao diện giải thích "cách tính hạn giờ".
+    chi_sinh = BRANCH_ORDER[dq_sinh % 12]
+    chi_nam = BRANCH_ORDER[dq % 12]
+    chi_thang = ten((dq + lm - 1) % 12)["dia_chi"]
+    chi_ngay = ten(day_idx)["dia_chi"]
+    chi_gio = ten((day_idx + gio_xem - 1) % 12)["dia_chi"] if gio_xem else None
+    cach_tinh = [
+        {"buoc": 1, "nhan": "Đấu quân năm sinh",
+         "noi_dung": f"Địa Chi năm sinh {BRANCH_ORDER[(b_ly - 4) % 12]} làm tháng Giêng, nghịch đến tháng sinh "
+                     f"{b_lm}, thuận đến giờ sinh {BRANCH_ORDER[gio_idx - 1]} → cung {chi_sinh}."},
+        {"buoc": 2, "nhan": f"Đấu quân năm xem {ly}",
+         "noi_dung": f"Từ Đấu quân năm sinh thuận mỗi năm một cung, năm {ly} (hơn năm sinh "
+                     f"{ly - b_ly} năm) → cung {chi_nam}."},
+        {"buoc": 3, "nhan": f"Lưu nguyệt tháng {lm}",
+         "noi_dung": f"Tháng Giêng tại cung {chi_nam}, thuận mỗi tháng một cung; tháng {lm} → cung {chi_thang}."},
+        {"buoc": 4, "nhan": f"Lưu nhật ngày {ld}",
+         "noi_dung": f"Mồng 1 tại cung {chi_thang}, thuận mỗi ngày một cung; ngày {ld} → cung {chi_ngay}."},
+        {"buoc": 5, "nhan": "Lưu thời (hạn giờ)",
+         "noi_dung": (f"Tý tại cung {chi_ngay}, thuận mỗi canh giờ một cung; giờ "
+                      f"{BRANCH_ORDER[gio_xem - 1]} → cung {chi_gio}." if gio_xem
+                      else f"Tý tại cung {chi_ngay}, thuận mỗi canh giờ một cung. Chọn giờ xem để ra cung hạn giờ.")},
+        {"buoc": 6, "nhan": "Can Chi ngày xem",
+         "noi_dung": f"Ngày {view.isoformat()} là {can_chi_ngay(view, tz)}; Can ngày quyết định Can của 12 canh giờ "
+                     f"(Ngũ Thử Độn): giờ Tý cùng Can với ngày."},
+    ]
     dau_quan_info = {
         "nam_am": ly, "cung_ten": pal_dq["cung_ten"], "dia_chi": pal_dq["dia_chi"],
         "dau_quan_sinh_cung_ten": ten(dq_sinh)["cung_ten"], "dau_quan_sinh_dia_chi": ten(dq_sinh)["dia_chi"],
         "phuong_phap": "Đấu quân năm sinh: Địa Chi năm sinh làm tháng Giêng, nghịch đến tháng sinh (âm), "
                        "thuận đến giờ sinh. Các năm sau thuận bàn một cung mỗi năm.",
     }
-    return {"dau_quan": dau_quan_info, "luu_nguyet": nguyet, "luu_nhat": nhat, "luu_thoi": thoi}
+    return {"dau_quan": dau_quan_info, "luu_nguyet": nguyet, "luu_nhat": nhat, "luu_thoi": thoi,
+            "cach_tinh": cach_tinh}
 
 
 # ----------------------------------------------------------------- views
@@ -339,6 +411,189 @@ def star_directory(chart: dict[str, Any]) -> list[dict[str, Any]]:
     return sorted(bucket.values(), key=lambda x: (x["nhom"] != "Chính tinh", x["ten"]))
 
 
+RELATION_LABEL = {
+    "dong_cung": "Đồng cung",
+    "tam_phuong_tu_chinh": "Tam phương tứ chính",
+    "tam_hop": "Tam hợp",
+    "xung_chieu": "Xung chiếu",
+    "nhi_hop": "Nhị hợp",
+    "giap_cung": "Giáp cung",
+    "luc_hop": "Lục hợp",
+}
+CONDITION_LABEL = {
+    "cung_menh": "Cung Mệnh",
+    "cung_quan": "Cung Quan Lộc",
+    "cung_tai": "Cung Tài Bạch",
+    "cung_dien": "Cung Điền Trạch",
+    "cung_ty": "Cung Tỵ",
+    "cung_dau": "Cung Dậu",
+    "luc_hop": "Lục hợp",
+    "giap_cung_pairs": "Cặp giáp cung",
+}
+CONDITION_KEY_LABEL = {
+    "stars_required": "cần",
+    "stars_all": "phải có đủ",
+    "stars_any": "một trong",
+    "stars_none": "không có",
+    "branches_in": "tại",
+    "min_count": "tối thiểu",
+}
+ALIAS_LABEL = {
+    "tam_phuong_tu_chinh_aux": "Tam phương tứ chính (phụ tinh)",
+    "tam_phuong_tu_chinh_loc": "Tam phương tứ chính (Lộc)",
+    "tam_phuong_sat": "Tam phương (sát tinh)",
+    "tam_phuong_loc": "Tam phương (Lộc)",
+    "tam_phuong_ma": "Tam phương (Mã)",
+    "tam_phuong_tuong": "Tam phương (tướng tinh)",
+}
+
+
+@lru_cache(maxsize=1)
+def _star_display_names() -> dict[str, str]:
+    """Bảng tra: tên sao đã chuẩn hóa (không dấu, chữ thường) -> tên hiển thị đẹp."""
+    from tuvi_engine.star_registry import normalize_star_name
+
+    table: dict[str, str] = {}
+    for item in star_catalog():
+        name = str(item.get("ten") or "").strip()
+        if name:
+            table[normalize_star_name(name)] = name
+    # Vài tên thường gặp trong rule mà catalog có thể ghi khác
+    table.setdefault("ta phu", "Tả Phù")
+    table.setdefault("huu bat", "Hữu Bật")
+    table.setdefault("loc ton", "Lộc Tồn")
+    return table
+
+
+def _title_case(text: str) -> str:
+    """Viết hoa đầu mỗi từ cho tên sao/cung: "hóa kỵ" -> "Hóa Kỵ"."""
+    return " ".join(word[:1].upper() + word[1:] if word else word for word in str(text or "").split())
+
+
+def star_display(value: Any) -> str:
+    """Đưa tên sao trong rule (đã chuẩn hóa, không dấu) về tên tiếng Việt có dấu."""
+    from tuvi_engine.star_registry import normalize_star_name
+
+    raw = str(value or "").strip()
+    if not raw:
+        return ""
+    key = normalize_star_name(raw)
+    table = _star_display_names()
+    return _title_case(table.get(key, raw))
+
+
+def _palace_text(label: dict[str, Any]) -> str:
+    cung = _title_case(str(label.get("cung") or label.get("cung_ten") or "?").strip())
+    chi = str(label.get("dia_chi") or label.get("chi") or "").strip().replace("Tị", "Tỵ")
+    return f"{cung} ({chi})" if chi else cung
+
+
+def _condition_text(key: str, rule: Any) -> str:
+    """Mô tả một điều kiện của rule thành câu tiếng Việt ngắn."""
+    if not isinstance(rule, dict):
+        return str(rule)
+    parts: list[str] = []
+    for field, label in CONDITION_KEY_LABEL.items():
+        value = rule.get(field)
+        if value is None:
+            continue
+        if isinstance(value, list):
+            if field.startswith("stars"):
+                parts.append(f"{label} {', '.join(star_display(x) for x in value)}")
+            else:
+                parts.append(f"{label} {', '.join(str(x) for x in value)}")
+        elif field == "min_count":
+            parts.append(f"{label} {value} sao")
+        else:
+            parts.append(f"{label} {value}")
+    return "; ".join(parts) if parts else "điều kiện đã khớp"
+
+
+def _evidence_groups(evidence: Any) -> list[dict[str, Any]]:
+    """Chuyển evidence thô của engine thành các nhóm dễ đọc cho giao diện."""
+    groups: list[dict[str, Any]] = []
+    for branch in as_list(evidence):
+        if not isinstance(branch, dict):
+            continue
+        detail = branch.get("evidence") if isinstance(branch.get("evidence"), dict) else {}
+        condition = branch.get("condition") if isinstance(branch.get("condition"), dict) else {}
+
+        # 1. Điều kiện gốc của nhánh rule
+        cond_items: list[dict[str, Any]] = []
+        for key, rule in condition.items():
+            title = CONDITION_LABEL.get(key)
+            if title is None:
+                title = ALIAS_LABEL.get(key) or RELATION_LABEL.get(key) or key
+            if key in ("cung_menh", "cung_quan", "cung_tai", "cung_dien", "cung_ty", "cung_dau"):
+                target = (detail.get(key) or {}).get("palace") if isinstance(detail.get(key), dict) else None
+                extra = f" → {_palace_text(target)}" if target else ""
+                cond_items.append({"text": f"{title}: {_condition_text(key, rule)}{extra}", "tone": "info"})
+            elif key in RELATION_LABEL or key in ALIAS_LABEL:
+                cond_items.append({"text": f"{title}: {_condition_text(key, rule)}", "tone": "info"})
+            else:
+                cond_items.append({"text": f"{title}: {_condition_text(key, rule)}", "tone": "info"})
+        if cond_items:
+            groups.append({"title": "Điều kiện khớp", "items": cond_items})
+
+        # 2. Bằng chứng theo từng quan hệ cung
+        for rel in as_list(detail.get("relations")):
+            if not isinstance(rel, dict):
+                continue
+            rel_key = str(rel.get("relation") or "")
+            title = ALIAS_LABEL.get(str(rel.get("alias") or "")) or RELATION_LABEL.get(rel_key, rel_key)
+            required = [star_display(x) for x in as_list(rel.get("required_stars"))]
+            matched = int(rel.get("matched_count") or 0)
+            need = rel.get("min_count")
+            note = f"khớp {matched}/{need} sao yêu cầu" if need is not None else f"khớp {matched} sao"
+            if required:
+                note += f" · cần: {', '.join(required)}"
+            items = []
+            for palace in as_list(rel.get("palaces")):
+                if not isinstance(palace, dict):
+                    continue
+                found = [star_display(x) for x in as_list(palace.get("matched_stars"))]
+                if found:
+                    items.append({"text": f"{_palace_text(palace)}: {', '.join(found)}", "tone": "ok"})
+                else:
+                    items.append({"text": f"{_palace_text(palace)}: không có sao yêu cầu", "tone": "muted"})
+            groups.append({"title": title, "note": note, "items": items})
+
+        # 3. Các trường hợp riêng
+        pairs = detail.get("giap_cung_pairs")
+        if isinstance(pairs, dict):
+            groups.append({
+                "title": "Cặp giáp cung",
+                "note": f"cần: {', '.join(str(x) for x in as_list(pairs.get('required_pairs')))}",
+                "items": [{"text": _palace_text(x), "tone": "info"} for x in as_list(pairs.get("palaces")) if isinstance(x, dict)],
+            })
+        target = detail.get("target_palace")
+        if isinstance(target, dict) and not cond_items:
+            groups.append({"title": "Cung xét", "items": [{"text": _palace_text(target), "tone": "info"}]})
+    return groups
+
+
+def _modifier_groups(item: dict[str, Any]) -> list[dict[str, Any]]:
+    groups: list[dict[str, Any]] = []
+    loc_palace = item.get("loc_palace") if isinstance(item.get("loc_palace"), dict) else None
+    loc_stars = [star_display(x) for x in as_list(item.get("loc_stars"))]
+    if loc_palace:
+        groups.append({
+            "title": "Nơi có Lộc",
+            "items": [{"text": f"{_palace_text(loc_palace)}: {', '.join(loc_stars) or 'Lộc'}", "tone": "ok"}],
+        })
+    breaking = [x for x in as_list(item.get("breaking_evidence")) if isinstance(x, dict)]
+    if breaking:
+        groups.append({
+            "title": "Yếu tố phá cách",
+            "note": f"{len(breaking)} sao phá",
+            "items": [{
+                "text": f"{star_display(x.get('star'))} · {RELATION_LABEL.get(str(x.get('relation')), x.get('relation'))} · {_palace_text(x.get('palace') or {})}",
+                "tone": "bad",
+            } for x in breaking],
+        })
+    return groups
+
+
 def cach_cuc_view(chart: dict[str, Any]) -> dict[str, Any]:
     analysis = chart.get("cach_cuc_analysis") or {}
 
@@ -349,19 +604,40 @@ def cach_cuc_view(chart: dict[str, Any]) -> dict[str, Any]:
                 return value
         return []
 
+    def flat_text(groups: list[dict[str, Any]]) -> list[str]:
+        out: list[str] = []
+        for group in groups:
+            for entry in group.get("items", []):
+                out.append(f"{group['title']}: {entry['text']}")
+        return out
+
     def normalize(item: dict[str, Any], kind: str) -> dict[str, Any]:
         interpretation = item.get("interpretation")
-        text = interpretation if isinstance(interpretation, str) else ""
+        co_ca = binh_chu = uu_khuyet = ai_instruction = ""
         if isinstance(interpretation, dict):
-            text = " · ".join(str(v) for v in interpretation.values() if isinstance(v, str))[:1200]
-        evidence = evidence_of(item)
+            co_ca = str(interpretation.get("co_ca") or "")
+            binh_chu = str(interpretation.get("binh_chu") or "")
+            uu_khuyet = str(interpretation.get("uu_khuyet_diem") or "")
+        elif isinstance(interpretation, str):
+            binh_chu = interpretation
+        ai_instruction = str(item.get("ai_instruction") or "")
+        if kind == "modifier":
+            groups = _modifier_groups(item)
+        else:
+            groups = _evidence_groups(evidence_of(item))
         return {
             "rule_id": item.get("id") or "—",
             "name": item.get("name") or "Cách Cục",
             "kind": kind,
+            "category": item.get("category") or "",
+            "effect": item.get("effect") or "",
             "description": item.get("description") or item.get("reason") or "",
-            "interpretation": text,
-            "evidence": evidence,
+            "groups": groups,
+            "evidence": flat_text(groups),
+            "co_ca": co_ca.strip(),
+            "binh_chu": binh_chu.strip(),
+            "uu_khuyet": uu_khuyet.strip(),
+            "ai_instruction": ai_instruction.strip(),
         }
 
     matched = [normalize(x, "cach_cuc") for x in as_list(analysis.get("matched")) if isinstance(x, dict)]
@@ -449,6 +725,37 @@ def han_hien_tai(chart: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+# ----------------------------------------------------------------- lịch tháng xem
+# Số ngày trong tháng (dương và âm) để giao diện dựng lịch chọn "ngày hạn".
+
+def month_grid(year: int, month: int, tz: float) -> dict[str, Any]:
+    """Lịch của một tháng dương lịch: 42 ô tuần, kèm ngày âm, Can Chi ngày, ngày trong tuần."""
+    from calendar import Calendar, monthrange
+
+    weeks: list[list[dict[str, Any] | None]] = []
+    for week in Calendar(firstweekday=0).monthdatescalendar(int(year), int(month)):
+        row: list[dict[str, Any] | None] = []
+        for day in week:
+            if day.month != int(month):
+                row.append(None)
+                continue
+            ld, lm, ly = solar_to_lunar(day.day, day.month, day.year, tz)
+            can_ngay = int(canChiNgay(day.day, day.month, day.year, True, tz)[0])
+            del can_ngay
+            row.append({
+                "duong": day.isoformat(),
+                "ngay": day.day,
+                "thu": (day.weekday() + 1) % 7,          # 0 = Chủ nhật
+                "am": ld, "thang_am": lm, "nam_am": ly,
+                "can_chi": can_chi_ngay(day, tz),
+                "le": ld == 1 or ld == 15,
+                "tiet": ld == 1,
+            })
+        weeks.append(row)
+    return {"nam": int(year), "thang": int(month), "so_ngay": monthrange(int(year), int(month))[1], "tuan": weeks}
+
+
+
 # ----------------------------------------------------------------- entry
 
 def tinh_la_so(payload: str) -> str:
@@ -488,8 +795,18 @@ def tinh_la_so(payload: str) -> str:
         chart["viewing"] = {"year": nam_xem, "month": thang_xem, "day": ngay_xem, "hour": gio_xem}
         chart.pop("ai_context", None)
 
+        # Lịch của tháng đang xem (để giao diện có bảng chọn "ngày hạn").
+        lich_thang = None
+        lich_req = p.get("thang_lich")
+        if isinstance(lich_req, dict) and lich_req.get("nam") and lich_req.get("thang"):
+            try:
+                lich_thang = month_grid(int(lich_req["nam"]), int(lich_req["thang"]), tz)
+            except Exception:      # lịch chỉ để tham khảo, không được làm hỏng lá số
+                lich_thang = None
+
         norm = normalize_birth_input(ngay, thang, nam, p["gio_sinh"], p["gioi_tinh"], "", duong, tz)
         birth_lunar = solar_to_lunar(ngay, thang, nam, tz) if duong else (ngay, thang, nam)
+        birth_solar_date = (ngay, thang, nam) if duong else _lunar_to_solar(ngay, thang, nam, tz)
         han_moi: dict[str, Any] = {}
         if thang_xem and ngay_xem:
             han_moi = luu_han_theo_quy_tac(
@@ -507,7 +824,14 @@ def tinh_la_so(payload: str) -> str:
             "cach_cuc": cach_cuc_view(chart),
             "sao": star_directory(chart),
             "van": van_table(chart),
-            "han": {**han_hien_tai(chart), **han_moi},
+            "han": {**han_hien_tai(chart), **han_moi, "lich_thang": lich_thang},
+            "birth": {
+                "duong_lich": bool(duong),
+                "am_lich": {"ngay": birth_lunar[0], "thang": birth_lunar[1], "nam": birth_lunar[2]},
+                "am_lich_text": f"{birth_lunar[0]}/{birth_lunar[1]}/{birth_lunar[2]}",
+                "gio_sinh": BRANCH_ORDER[norm.hour - 1] if 1 <= norm.hour <= 12 else None,
+                "can_chi_ngay_sinh": _safe(lambda: can_chi_ngay(birth_solar_date, tz)),
+            },
             "relations": {str(pl.get("cung")): palace_relations(chart, str(pl.get("cung"))) for pl in palaces},
             "palaces": [
                 {

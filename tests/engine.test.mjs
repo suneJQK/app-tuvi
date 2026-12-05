@@ -125,6 +125,61 @@ test("Cách Cục, danh bạ sao, quan hệ cung đều có dữ liệu", () => 
   assert.equal(rel.giap_cung.length, 2);
 });
 
+test("lịch tháng xem: đủ ô ngày, có ngày âm và Can Chi ngày", () => {
+  const r = engine.tinhLaSo({ ...BIRTH, ...VIEW, thang_lich: { nam: 2026, thang: 11 } });
+  const lich = r.han.lich_thang;
+  assert.equal(lich.thang, 11);
+  assert.equal(lich.so_ngay, 30);
+  const days = lich.tuan.flat().filter(Boolean);
+  assert.equal(days.length, 30);
+  assert.equal(days[0].ngay, 1);
+  assert.ok(days[0].can_chi && days[0].am >= 1 && days[0].am <= 30);
+  const html = R.renderLichThang(r);
+  assert.equal((html.match(/data-ngay=/g) || []).length, 30);
+  assert.ok(html.includes("cur"));
+});
+
+test("hạn giờ: bảng 12 canh giờ có Can Chi giờ và cách tính từng bước", () => {
+  const r = engine.tinhLaSo({ ...BIRTH_1996, nam_xem: 2026, thang_xem: 2, ngay_xem: 17, gio_xem: 5 });
+  const lt = r.han.luu_thoi;
+  assert.equal(lt.bang.length, 12);
+  assert.equal(lt.gio_label, "Giáp Thìn");
+  assert.deepEqual(lt.bang.map((x) => x.gio_so), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+  assert.equal(new Set(lt.bang.map((x) => x.cung_ten)).size, 12);
+  assert.equal(r.han.luu_nhat.can_chi, "Nhâm Tuất");
+  assert.equal(r.han.cach_tinh.length, 6);
+  assert.match(r.han.cach_tinh[4].noi_dung, /giờ Thìn → cung Sửu/);
+  const html = R.renderHanGio(r);
+  assert.equal((html.match(/data-gio=/g) || []).length, 12);
+  assert.ok(html.includes("gio-chip cur"));
+});
+
+test("Cách cục: bằng chứng có cấu trúc dễ đọc (nhóm, mức khớp, tên sao có dấu)", () => {
+  const r = engine.tinhLaSo({ ...BIRTH, ...VIEW });
+  const item = r.cach_cuc.items.find((x) => x.kind === "cach_cuc");
+  assert.ok(item.groups.length >= 1);
+  const rel = item.groups.find((g) => /Tam phương/.test(g.title));
+  assert.ok(rel, "phải có nhóm bằng chứng theo quan hệ cung");
+  assert.match(rel.note, /khớp \d+\/\d+/);
+  assert.ok(rel.items.every((x) => typeof x.text === "string" && x.text.length > 3));
+  assert.ok(rel.items.every((x) => !/[a-z]{4,} [a-z]{3,}/.test(x.text)), "không còn tên sao dạng không dấu");
+  for (const mod of r.cach_cuc.items.filter((x) => x.kind === "modifier")) {
+    assert.ok(mod.groups.some((g) => g.title === "Yếu tố phá cách"));
+  }
+  const html = R.renderCach(r);
+  assert.ok(html.includes("ev-group") && html.includes("cach-tag"));
+  assert.ok(!html.includes("[object Object]"));
+  assert.ok(!/"cung"/.test(html), "không hiển thị JSON thô");
+  assert.ok(!html.includes("undefined"));
+});
+
+test("danh sách 12 cung và cú pháp render mới không lỗi", () => {
+  const r = engine.tinhLaSo({ ...BIRTH, ...VIEW });
+  const html = R.renderPalaces(r);
+  assert.equal((html.match(/class="palace-wrap"/g) || []).length, 12);
+  assert.ok(html.includes("Tam hợp") && html.includes("Giáp cung"));
+});
+
 test("đầu vào sai báo lỗi tiếng Việt", () => {
   assert.throws(() => engine.tinhLaSo({ ...BIRTH, ngay: 31, thang: 2, ...VIEW }), /Ngày sinh không hợp lệ/);
   assert.throws(() => engine.tinhLaSo({ ...BIRTH, gio_sinh: "Xyz", ...VIEW }), /gio_sinh/);
@@ -141,6 +196,7 @@ test("các hàm render chạy trên kết quả thật và có escape HTML", () 
   const html = [
     R.renderSummary(r), R.renderBoard(r, "Mệnh"), R.renderPalaceDetail(r, "Mệnh"),
     R.renderHanCards(r), R.renderVanTable(r), R.renderCach(r), R.renderSao(r, "tử"),
+    R.renderHanStrip(r), R.renderHanGio(r), R.renderCachTinh(r), R.renderLichThang(r), R.renderPalaces(r),
   ].join("\n");
   assert.ok(html.length > 2000);
   assert.ok(!html.includes("<img src=x"), "tên người dùng phải được escape");

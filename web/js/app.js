@@ -1,8 +1,9 @@
 // Điều khiển ứng dụng: form, nút chức năng, lưu hồ sơ, gọi engine Python (Pyodide).
 import { createEngine } from "./engine.js";
 import {
-  CHI, GIO_LABEL, esc, renderBoard, renderCach, renderHanCards, renderPalaceDetail,
-  renderLuuBang, renderProfiles, renderSao, renderSummary, renderVanTable,
+  CHI, GIO_LABEL, esc, renderBoard, renderCach, renderCachTinh, renderHanCards, renderHanGio,
+  renderHanStrip, renderLichThang, renderLuuBang, renderPalaces, renderProfiles, renderSao,
+  renderVanTable,
 } from "./render.js";
 
 const $ = (sel) => document.querySelector(sel);
@@ -15,6 +16,8 @@ const state = {
   view: null,    // ngày/giờ xem
   result: null,  // kết quả engine
   selected: null,          // null = hiển thị thông tin lá số; có tên cung = hiển thị thông tin cung đó
+  lich: null,              // tháng lịch đang mở ở tab Vận hạn { nam, thang }
+  cachFilter: "all",
 };
 
 // ------------------------------------------------------------ tiện ích
@@ -74,15 +77,45 @@ function fillBirthForm(b) {
   $("#f-tz").value = b.time_zone;
 }
 
+/** Đưa các ô nhập về giá trị trống để lập lá số mới. */
+function blankBirthForm() {
+  $("#f-ten").value = "";
+  const t = todayParts();
+  $("#f-ngay").value = 1;
+  $("#f-thang").value = 1;
+  $("#f-nam").value = t.y - 30;
+  $("#f-gio").value = "Tý";
+  $("#f-gioi").value = "Nam";
+  $("#f-lich").value = "duong";
+  $("#f-tz").value = 7;
+}
+
+// ------------------------------------------------------------ điều hướng view
+
+const VIEWS = ["la-so", "van", "cach", "sao", "ho-so"];
+
+function navigate(view) {
+  if (view === "new") {
+    showForm(true);
+    view = "la-so";
+  }
+  document.querySelectorAll(".view").forEach((v) => v.classList.toggle("active", v.id === `view-${view}`));
+  document.querySelectorAll(".fn").forEach((b) => b.classList.toggle("active", b.dataset.view === view));
+  window.scrollTo({ top: 0 });
+  if (view === "ho-so") renderProfilesView();
+}
+
 // ------------------------------------------------------------ tính toán
 
 function compute(birth, view) {
+  const lich = state.lich || { nam: view.nam_xem, thang: view.thang_xem };
   const payload = {
     ...birth,
     nam_xem: view.nam_xem,
     thang_xem: view.thang_xem,
     ngay_xem: view.ngay_xem,
     gio_xem: view.gio_xem || null,
+    thang_lich: lich,
   };
   const result = state.engine.tinhLaSo(payload);
   state.birth = birth;
@@ -92,10 +125,20 @@ function compute(birth, view) {
   renderAll();
 }
 
+/** Đổi ngày/giờ xem nhưng giữ nguyên hồ sơ sinh. */
+function changeView(partial) {
+  if (!state.birth) return;
+  const next = { ...state.view, ...partial };
+  try {
+    compute(state.birth, next);
+  } catch (err) {
+    toast(err.message, true);
+  }
+}
+
 function renderAll() {
   const r = state.result;
   $("#la-so-empty").classList.toggle("hidden", !!r);
-  if (!r) { $("#birth-bar").classList.add("hidden"); $("#form-birth").classList.remove("hidden"); }
   $("#la-so-result").classList.toggle("hidden", !r);
   $("#van-empty").classList.toggle("hidden", !!r);
   $("#van-result").classList.toggle("hidden", !r);
@@ -103,22 +146,47 @@ function renderAll() {
   $("#sao-empty").classList.toggle("hidden", !!r);
   $("#sao-result").classList.toggle("hidden", !r);
   $("#btn-save-bar").disabled = !r;
-  $("#cach-result").innerHTML = r ? renderCach(r) : "";
-  if (!r) return;
+  $("#cach-result").innerHTML = r ? renderCach(r, state.cachFilter) : "";
+  if (!r) {
+    $("#birth-bar").classList.add("hidden");
+    showForm(true);
+    return;
+  }
 
-  $("#birth-text").textContent = `${state.birth.ten || "Không tên"} · ${pad(state.birth.ngay)}/${pad(state.birth.thang)}/${state.birth.nam} · ${state.birth.gioi_tinh} · giờ ${state.birth.gio_sinh}`;
+  $("#birth-text").textContent = `${state.birth.ten || "Không tên"} · ${pad(state.birth.ngay)}/${pad(state.birth.thang)}/${state.birth.nam}`
+    + `${state.birth.duong_lich ? " DL" : " AL"} · ${state.birth.gioi_tinh} · giờ ${state.birth.gio_sinh}`
+    + (r.birth?.am_lich_text ? ` · âm ${r.birth.am_lich_text}` : "");
   $("#birth-bar").classList.remove("hidden");
-  $("#form-birth").classList.add("hidden");
+  showForm(false);
   $("#board").innerHTML = renderBoard(r, state.selected);
   drawRelations(state.selected);
+  $("#han-strip-slot").innerHTML = renderHanStrip(r);
 
   $("#v-date").value = isoDate(state.view.nam_xem, state.view.thang_xem, state.view.ngay_xem);
   $("#v-gio").value = state.view.gio_xem || "";
+  $("#lich-thang").innerHTML = renderLichThang(r);
   $("#han-cards").innerHTML = renderHanCards(r);
+  $("#han-gio").innerHTML = renderHanGio(r);
+  $("#cach-tinh").innerHTML = renderCachTinh(r);
   $("#van-table").innerHTML = renderVanTable(r);
   $("#luu-bang").innerHTML = renderLuuBang(r);
-
+  renderPalacesView(r);
   $("#sao-list").innerHTML = renderSao(r, $("#sao-search").value);
+}
+
+function renderPalacesView(r) {
+  $("#palace-list").innerHTML = renderPalaces(r);
+}
+
+function showForm(open) {
+  $("#form-birth").classList.toggle("hidden", !open);
+  $("#btn-form-close").classList.toggle("hidden", !state.result);
+  if (open) {
+    $("#birth-bar").classList.add("hidden");
+    document.querySelector("#form-birth h2").textContent = state.result ? "Sửa thông tin sinh" : "Lập lá số mới";
+  } else if (state.result) {
+    $("#birth-bar").classList.remove("hidden");
+  }
 }
 
 function selectPalace(name) {
@@ -127,7 +195,7 @@ function selectPalace(name) {
   drawRelations(state.selected);
 }
 
-/** Vẽ đường tam hợp (vàng, liền) và xung chiếu (đỏ, đứt) từ cung đang chọn. */
+/** Vẽ đường tam hợp (xanh, liền) và xung chiếu (đỏ, đứt) từ cung đang chọn. */
 function drawRelations(name) {
   const svg = $("#board-lines");
   const wrap = $("#board-wrap");
@@ -170,7 +238,8 @@ function profileLabel(b) {
 function renderProfilesView() {
   const list = loadProfiles();
   $("#ho-so-list").innerHTML = renderProfiles(list.map((p) => ({
-    label: p.label, summary: `${p.birth.gioi_tinh} · giờ ${p.birth.gio_sinh} · lưu ${new Date(p.savedAt).toLocaleDateString("vi-VN")}`,
+    label: p.label,
+    summary: `${p.birth.gioi_tinh} · giờ ${p.birth.gio_sinh} · lưu ${new Date(p.savedAt).toLocaleDateString("vi-VN")}`,
   })));
 }
 
@@ -186,16 +255,22 @@ function bindEvents() {
   $("#menu").addEventListener("click", (ev) => { if (ev.target.id === "menu") setMenu(false); });
   document.querySelectorAll(".fn").forEach((btn) => btn.addEventListener("click", () => {
     setMenu(false);
-    document.querySelectorAll(".fn").forEach((b) => b.classList.toggle("active", b.dataset.view === btn.dataset.view));
-    document.querySelectorAll(".view").forEach((v) => v.classList.toggle("active", v.id === btn.dataset.view));
-    window.scrollTo({ top: 0 });
-    if (btn.dataset.view === "view-ho-so") renderProfilesView();
+    navigate(btn.dataset.view);
   }));
 
-  $("#btn-edit").addEventListener("click", () => {
-    $("#form-birth").classList.remove("hidden");
-    $("#birth-bar").classList.add("hidden");
-  });
+  // Nút chức năng "Lá số mới" (thanh trên và thanh tóm tắt): xóa form và mở form trống.
+  const newChart = () => {
+    state.selected = null;
+    blankBirthForm();
+    navigate("la-so");
+    showForm(true);
+    $("#f-ten").focus();
+  };
+  $("#btn-new").addEventListener("click", newChart);
+  $("#btn-new-bar").addEventListener("click", newChart);
+
+  $("#btn-edit").addEventListener("click", () => showForm(true));
+  $("#btn-form-close").addEventListener("click", () => showForm(false));
 
   $("#form-birth").addEventListener("submit", (ev) => {
     ev.preventDefault();
@@ -203,8 +278,10 @@ function bindEvents() {
       const birth = readBirthForm();
       const t = todayParts();
       state.selected = null;
-      compute(birth, { nam_xem: t.y, thang_xem: t.m, ngay_xem: t.d, gio_xem: null });
+      state.lich = { nam: t.y, thang: t.m };
+      compute(birth, { nam_xem: t.y, thang_xem: t.m, ngay_xem: t.d, gio_xem: state.view?.gio_xem || null });
       toast("Đã lập lá số");
+      navigate("la-so");
     } catch (err) {
       toast(err.message, true);
     }
@@ -226,7 +303,8 @@ function bindEvents() {
       const [y, m, d] = $("#v-date").value.split("-").map(Number);
       if (!y || !m || !d) throw new Error("Ngày xem không hợp lệ");
       const gio = $("#v-gio").value ? Number($("#v-gio").value) : null;
-      compute(state.birth, { nam_xem: y, thang_xem: m, ngay_xem: d, gio_xem: gio });
+      state.lich = { nam: y, thang: m };
+      changeView({ nam_xem: y, thang_xem: m, ngay_xem: d, gio_xem: gio });
       toast("Đã tính hạn theo ngày xem");
     } catch (err) {
       toast(err.message, true);
@@ -236,7 +314,59 @@ function bindEvents() {
   $("#btn-today").addEventListener("click", () => {
     if (!state.birth) return;
     const t = todayParts();
-    compute(state.birth, { nam_xem: t.y, thang_xem: t.m, ngay_xem: t.d, gio_xem: state.view?.gio_xem || null });
+    state.lich = { nam: t.y, thang: t.m };
+    changeView({ nam_xem: t.y, thang_xem: t.m, ngay_xem: t.d });
+  });
+
+  // ----- tab Vận hạn: lịch tháng, ngày hạn, hạn giờ
+  $("#lich-thang").addEventListener("click", (ev) => {
+    if (!state.birth || !state.result) return;
+    const step = ev.target.closest("[data-thang]");
+    if (step) {
+      const cur = state.lich || { nam: state.view.nam_xem, thang: state.view.thang_xem };
+      const delta = Number(step.dataset.thang);
+      let m = cur.thang + delta, y = cur.nam;
+      if (m < 1) { m = 12; y -= 1; }
+      if (m > 12) { m = 1; y += 1; }
+      state.lich = { nam: y, thang: m };
+      compute(state.birth, state.view);
+      return;
+    }
+    if (ev.target.closest("#btn-cal-today")) {
+      const t = todayParts();
+      state.lich = { nam: t.y, thang: t.m };
+      changeView({ nam_xem: t.y, thang_xem: t.m, ngay_xem: t.d });
+      return;
+    }
+    const day = ev.target.closest("[data-ngay]");
+    if (day && state.birth) {
+      const [y, m, d] = day.dataset.ngay.split("-").map(Number);
+      state.lich = { nam: y, thang: m };
+      changeView({ nam_xem: y, thang_xem: m, ngay_xem: d });
+    }
+  });
+
+  $("#han-gio").addEventListener("click", (ev) => {
+    const btn = ev.target.closest("[data-gio]");
+    if (!btn || !state.birth) return;
+    changeView({ gio_xem: Number(btn.dataset.gio) });
+    toast(`Xem hạn giờ ${CHI[Number(btn.dataset.gio) - 1]}`);
+  });
+
+  // ----- Cách cục: lọc theo nhóm
+  $("#cach-result").addEventListener("click", (ev) => {
+    const chip = ev.target.closest("[data-cach-filter]");
+    if (!chip) return;
+    state.cachFilter = chip.dataset.cachFilter;
+    $("#cach-result").innerHTML = renderCach(state.result, state.cachFilter);
+  });
+
+  // ----- Danh sách cung trên tab Lá số: chạm để chọn cung
+  $("#palace-list").addEventListener("click", (ev) => {
+    const head = ev.target.closest(".palace-head");
+    if (!head) return;
+    const name = head.closest(".palace-wrap")?.dataset.cung;
+    if (name) selectPalace(name);
   });
 
   window.addEventListener("resize", () => drawRelations(state.selected));
@@ -266,11 +396,12 @@ function bindEvents() {
     if (openBtn) {
       const p = list[Number(openBtn.dataset.open)];
       fillBirthForm(p.birth);
-      document.querySelector('.fn[data-view="view-la-so"]').click();
+      const t = todayParts();
+      state.selected = null;
+      state.lich = { nam: t.y, thang: t.m };
       try {
-        const t = todayParts();
-        state.selected = null;
         compute(p.birth, { nam_xem: t.y, thang_xem: t.m, ngay_xem: t.d, gio_xem: null });
+        navigate("la-so");
       } catch (err) { toast(err.message, true); }
     }
     if (delBtn) {
@@ -288,10 +419,7 @@ async function boot() {
   fillGioSelects();
   bindEvents();
   const t = todayParts();
-  $("#f-nam").value = 1990;
-  $("#f-ngay").value = 15;
-  $("#f-thang").value = 8;
-  $("#f-gio").value = "Ngọ";
+  blankBirthForm();
 
   try {
     const last = JSON.parse(localStorage.getItem(KEY_LAST) || "null");
@@ -309,6 +437,7 @@ async function boot() {
     const last = JSON.parse(localStorage.getItem(KEY_LAST) || "null");
     if (last?.birth) {
       fillBirthForm(last.birth);
+      state.lich = { nam: last.view?.nam_xem || t.y, thang: last.view?.thang_xem || t.m };
       compute(last.birth, { ...last.view, gio_xem: last.view.gio_xem || null });
       toast("Đã mở lá số gần nhất");
     }
