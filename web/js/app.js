@@ -2,7 +2,8 @@
 import { createEngine } from "./engine.js";
 import {
   CHI, GIO_LABEL, esc, renderBoard, renderCach, renderCachTinh, renderHanCards, renderHanGio,
-  renderBoardLegend, renderHanStrip, renderLichThang, renderLuuBang, renderPalaces, renderProfiles, renderSao,
+  renderAnSaoDetail, renderAnSaoIndex, renderBoardLegend, renderHanStrip, renderLichThang, renderLuuBang,
+  renderProfiles, renderSao,
   renderVanTable,
 } from "./render.js";
 
@@ -18,6 +19,8 @@ const state = {
   selected: null,          // null = hiển thị thông tin lá số; có tên cung = hiển thị thông tin cung đó
   lich: null,              // tháng lịch đang mở ở tab Vận hạn { nam, thang }
   cachFilter: "all",
+  anSao: null,             // tên sao đang mở tài liệu an sao
+  anSaoFilter: "",
 };
 
 // ------------------------------------------------------------ tiện ích
@@ -171,12 +174,29 @@ function renderAll() {
   $("#cach-tinh").innerHTML = renderCachTinh(r);
   $("#van-table").innerHTML = renderVanTable(r);
   $("#luu-bang").innerHTML = renderLuuBang(r);
-  renderPalacesView(r);
+  $("#an-sao-panel").innerHTML = renderAnSaoIndex(r, state.anSaoFilter);
+  renderAnSaoPanel();
   $("#sao-list").innerHTML = renderSao(r, $("#sao-search").value);
 }
 
-function renderPalacesView(r) {
-  $("#palace-list").innerHTML = renderPalaces(r);
+/** Hiện/ẩn khung tài liệu an sao của một sao. */
+function renderAnSaoPanel(scroll = false) {
+  const slot = $("#an-sao-panel");
+  const detail = state.anSao && state.result ? renderAnSaoDetail(state.result, state.anSao) : "";
+  slot.querySelectorAll("#an-sao-detail").forEach((el) => el.remove());
+  if (detail) {
+    slot.insertAdjacentHTML("beforeend", detail);
+    if (scroll) slot.querySelector("#an-sao-detail").scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+}
+
+function openAnSao(ten, scroll = true) {
+  if (!state.result) return;
+  state.anSao = ten;
+  renderAnSaoPanel(scroll);
+  document.querySelectorAll("#an-sao-panel .as-chip").forEach((chip) => {
+    chip.classList.toggle("active", chip.dataset.anSao === ten);
+  });
 }
 
 function showForm(open) {
@@ -262,6 +282,7 @@ function bindEvents() {
   // Nút chức năng "Lá số mới" (thanh trên và thanh tóm tắt): xóa form và mở form trống.
   const newChart = () => {
     state.selected = null;
+    state.anSao = null;
     blankBirthForm();
     navigate("la-so");
     showForm(true);
@@ -362,12 +383,49 @@ function bindEvents() {
     $("#cach-result").innerHTML = renderCach(state.result, state.cachFilter);
   });
 
-  // ----- Danh sách cung trên tab Lá số: chạm để chọn cung
-  $("#palace-list").addEventListener("click", (ev) => {
-    const head = ev.target.closest(".palace-head");
-    if (!head) return;
-    const name = head.closest(".palace-wrap")?.dataset.cung;
-    if (name) selectPalace(name);
+  // ----- Tài liệu an sao: chạm tên sao ở bàn số / bảng cung / mục lục
+  $("#board").addEventListener("click", (ev) => {
+    const star = ev.target.closest("[data-star]");
+    if (star) { ev.stopPropagation(); openAnSao(star.dataset.star); }
+  });
+  $("#board").addEventListener("keydown", (ev) => {
+    if (ev.key !== "Enter" && ev.key !== " ") return;
+    const star = ev.target.closest("[data-star]");
+    if (star) { ev.preventDefault(); ev.stopPropagation(); openAnSao(star.dataset.star); }
+  });
+  $("#an-sao-panel").addEventListener("click", (ev) => {
+    const chip = ev.target.closest("[data-an-sao]");
+    if (chip) { openAnSao(chip.dataset.anSao, false); return; }
+    if (ev.target.closest("[data-close-an-sao]")) {
+      state.anSao = null;
+      renderAnSaoPanel();
+    }
+  });
+  $("#an-sao-panel").addEventListener("input", (ev) => {
+    if (ev.target.id !== "an-sao-search") return;
+    const box = ev.target.closest(".an-sao-index");
+    const value = ev.target.value;
+    state.anSaoFilter = value;
+    // chỉ vẽ lại phần mục lục, giữ nguyên ô tìm kiếm đang gõ
+    const html = renderAnSaoIndex(state.result, value);
+    const tmp = document.createElement("div");
+    tmp.innerHTML = html;
+    const fresh = tmp.querySelector(".an-sao-index");
+    if (fresh) {
+      box.replaceWith(fresh);
+      const input = fresh.querySelector("#an-sao-search");
+      input.focus();
+      input.setSelectionRange(value.length, value.length);
+    }
+    renderAnSaoPanel();
+  });
+
+  document.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape" && state.anSao) {
+      state.anSao = null;
+      renderAnSaoPanel();
+      document.querySelectorAll("#an-sao-panel .as-chip.active").forEach((c) => c.classList.remove("active"));
+    }
   });
 
   window.addEventListener("resize", () => drawRelations(state.selected));

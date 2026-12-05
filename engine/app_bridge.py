@@ -18,6 +18,7 @@ from datetime import date, timedelta
 from functools import lru_cache
 from typing import Any
 
+from an_sao_doc import build_docs as build_an_sao_docs
 from chart_sanitizer import normalize_engine_chart
 from tu_vi_calculator import calculate_chart
 from tuvi_engine._engine.AmDuong import canChiNgay, ngayThangNam
@@ -476,6 +477,15 @@ def _title_case(text: str) -> str:
     return " ".join(word[:1].upper() + word[1:] if word else word for word in str(text or "").split())
 
 
+def _merge_positions(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Một sao có thể ở nhiều cung (Quan Phù 2 vòng, sao trùng tên): gộp theo cung để hiển thị gọn."""
+    seen: dict[str, dict[str, Any]] = {}
+    for item in items:
+        key = f"{item.get('cung')}|{item.get('dia_chi')}"
+        seen.setdefault(key, {"cung": item.get("cung"), "dia_chi": item.get("dia_chi")})
+    return list(seen.values())
+
+
 def star_display(value: Any) -> str:
     """Đưa tên sao trong rule (đã chuẩn hóa, không dấu) về tên tiếng Việt có dấu."""
     from tuvi_engine.star_registry import normalize_star_name
@@ -890,6 +900,57 @@ def tinh_la_so(payload: str) -> str:
             )
 
         palaces = as_list(chart.get("12_cung"))
+
+        # ---- Tài liệu an sao: vị trí thực tế của từng sao + cách an (kèm ví dụ trên lá số này)
+        chart_index = {int(pl.get("cung_so") or 0): str(pl.get("cung") or "") for pl in palaces}
+        from tuvi_engine.star_registry import normalize_star_name
+
+        def _norm(text: Any) -> str:
+            return normalize_star_name(text)
+
+        star_positions: dict[str, list[dict[str, Any]]] = {}
+        for pl in palaces:
+            for star in all_stars(pl):
+                name = _norm(star_name(star))
+                if not name:
+                    continue
+                star_positions.setdefault(name, []).append({"cung": pl.get("cung"), "dia_chi": branch_of(pl)})
+        tb = chart.get("thien_ban") or {}
+        trang_sinh_pos = next(
+            (int(pl.get("cung_so") or 0) for pl in palaces
+             if any(_norm(star_name(x)) == "trang sinh" for x in all_stars(pl))), 0)
+        tu_vi_pos = next(
+            (int(pl.get("cung_so") or 0) for pl in palaces
+             if any(_norm(star_name(x)) == "tu vi" for x in all_stars(pl))), 0)
+        thien_phu_pos = next(
+            (int(pl.get("cung_so") or 0) for pl in palaces
+             if any(_norm(star_name(x)) == "thien phu" for x in all_stars(pl))), 0)
+        can_nam_idx = CAN_NAMES.index(tb.get("can_nam")) + 1 if tb.get("can_nam") in CAN_NAMES else 1
+        chi_nam_idx = BRANCH_ORDER.index(tb.get("chi_nam")) + 1 if tb.get("chi_nam") in BRANCH_ORDER else 1
+        cuc_so = 2
+        for label, number in (("nhị", 2), ("tam", 3), ("tứ", 4), ("ngũ", 5), ("lục", 6)):
+            if label in str(tb.get("ten_cuc") or "").lower():
+                cuc_so = number
+                break
+        am_duong_chi = chi_nam_idx % 2 == 1
+        la_duong = str(tb.get("can_nam") or "") in ("Giáp", "Bính", "Mậu", "Canh", "Nhâm")
+        la_nam = str(tb.get("nam_nu") or "").lower().startswith("n") and str(tb.get("nam_nu")) == "Nam"
+        # Dương Nam / Âm Nữ đi thuận; Âm Nam / Dương Nữ đi nghịch
+        thuan = (la_duong and la_nam) or (not la_duong and not la_nam)
+        an_sao = build_an_sao_docs(
+            {
+                "can": can_nam_idx, "chi": chi_nam_idx, "cuc": cuc_so,
+                "thang": int(birth_lunar[1]), "ngay": int(birth_lunar[0]), "gio": int(norm.hour),
+                "tu_vi": tu_vi_pos, "thien_phu": thien_phu_pos, "trang_sinh": trang_sinh_pos,
+                "thuan": thuan,
+            },
+            chart_index,
+            star_positions,
+        )
+        for doc in an_sao:
+            doc["vi_tri"] = _merge_positions(doc["vi_tri"])
+            doc["vi_tri_text"] = " · ".join(f"{x['cung']} ({x['dia_chi']})" for x in doc["vi_tri"]) or "—"
+
         result = {
             "chart": chart,
             "summary": chart_summary(chart),
@@ -897,6 +958,7 @@ def tinh_la_so(payload: str) -> str:
             "sao": star_directory(chart),
             "van": van_table(chart),
             "han": {**han_hien_tai(chart), **han_moi, "lich_thang": lich_thang},
+            "an_sao": an_sao,
             "birth": {
                 "duong_lich": bool(duong),
                 "ngay": ngay, "thang": thang, "nam": nam,

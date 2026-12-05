@@ -173,11 +173,28 @@ test("Cách cục: bằng chứng có cấu trúc dễ đọc (nhóm, mức kh�
   assert.ok(!html.includes("undefined"));
 });
 
-test("danh sách 12 cung và cú pháp render mới không lỗi", () => {
+test("tài liệu an sao: mọi sao trên lá số đều có cách an kèm ví dụ và vị trí", () => {
   const r = engine.tinhLaSo({ ...BIRTH, ...VIEW });
-  const html = R.renderPalaces(r);
-  assert.equal((html.match(/class="palace-wrap"/g) || []).length, 12);
-  assert.ok(html.includes("Tam hợp") && html.includes("Giáp cung"));
+  assert.ok(r.an_sao.length >= 100);
+  const tuVi = r.an_sao.find((d) => d.ten === "Tử vi");
+  assert.ok(tuVi.he.includes("Tử Vi tinh hệ"));
+  assert.match(tuVi.cong_thuc, /Cục số/);
+  assert.match(tuVi.vi_du, /Tử Vi tại/);
+  assert.ok(tuVi.vi_tri.length >= 1 && tuVi.vi_tri_text.includes("("));
+  for (const doc of r.an_sao) {
+    assert.ok(doc.nguyen_tac && doc.cong_thuc, `thiếu tài liệu: ${doc.ten}`);
+    assert.ok(doc.vi_tri_text, `thiếu vị trí: ${doc.ten}`);
+  }
+  const hoa = r.an_sao.filter((d) => ["Hóa lộc", "Hóa quyền", "Hóa khoa", "Hóa kỵ"].includes(d.ten));
+  assert.equal(hoa.length, 4);
+  assert.ok(hoa.every((d) => d.he === "Tứ Hóa" && d.cong_thuc.includes("Giáp")));
+  // chạm sao trên bàn số mở được tài liệu
+  const board = R.renderBoard(r, "Mệnh");
+  assert.ok(board.includes('data-star="Tử vi"'));
+  const detail = R.renderAnSaoDetail(r, "Tử vi");
+  assert.ok(detail.includes("Cách an sao Tử vi") && detail.includes("as-formula") && detail.includes("Vị trí đang an"));
+  const index = R.renderAnSaoIndex(r);
+  assert.ok(index.includes("Tài liệu an sao") && index.includes('data-an-sao="Lộc tồn"'));
 });
 
 test("đầu vào sai báo lỗi tiếng Việt", () => {
@@ -196,7 +213,8 @@ test("các hàm render chạy trên kết quả thật và có escape HTML", () 
   const html = [
     R.renderSummary(r), R.renderBoard(r, "Mệnh"), R.renderPalaceDetail(r, "Mệnh"),
     R.renderHanCards(r), R.renderVanTable(r), R.renderCach(r), R.renderSao(r, "tử"),
-    R.renderHanStrip(r), R.renderHanGio(r), R.renderCachTinh(r), R.renderLichThang(r), R.renderPalaces(r),
+    R.renderHanStrip(r), R.renderHanGio(r), R.renderCachTinh(r), R.renderLichThang(r),
+    R.renderAnSaoIndex(r), R.renderAnSaoDetail(r, "Tử vi"),
   ].join("\n");
   assert.ok(html.length > 2000);
   assert.ok(!html.includes("<img src=x"), "tên người dùng phải được escape");

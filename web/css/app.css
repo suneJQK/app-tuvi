@@ -525,3 +525,35 @@ tr.current td:first-child { border-left: 3px solid var(--gold); }
   .ci-han div span { font-size: 9px; }
 }
 .cell-foot2 .f-dv em { font-style: normal; color: #7e7256; font-weight: 400; }
+
+/* ===== Tài liệu an sao: mục lục theo hệ + chi tiết cách an ===== */
+.board .sc, .board .sc-chinh { cursor: pointer; }
+.board .sc:hover, .board .sc:focus-visible { text-decoration: underline; outline: none; }
+.star-link { cursor: pointer; text-decoration: underline dotted; text-underline-offset: 2px; }
+
+.an-sao-index h2 { margin: 0; }
+.an-sao-index .search { margin: 8px 0 4px; }
+.as-group { margin-top: 8px; }
+.as-he { font-size: 11.5px; color: var(--gold); font-weight: 700; margin-bottom: 4px; }
+.as-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.as-chip { background: var(--panel-2); border: 1px solid var(--line); color: var(--text); border-radius: 8px;
+  padding: 5px 9px; font-size: 12.5px; cursor: pointer; display: inline-flex; flex-direction: column;
+  align-items: flex-start; line-height: 1.2; text-align: left; }
+.as-chip small { font-size: 10px; color: var(--muted); }
+.as-chip:hover, .as-chip:focus-visible { border-color: var(--gold); outline: none; }
+
+.an-sao-detail { border-left: 3px solid var(--gold); }
+.an-sao-detail h2 { margin: 0; font-size: 15px; }
+.as-tag { display: inline-block; font-size: 10.5px; color: var(--gold); border: 1px solid #5b5343; border-radius: 999px;
+  padding: 1px 8px; margin: 6px 0 4px; }
+.as-sec { margin-top: 6px; }
+.as-sec b { display: block; font-size: 12px; color: #b9d7ff; margin-bottom: 2px; }
+.as-sec p { margin: 0; font-size: 12.5px; line-height: 1.5; color: #e8dfc8; }
+.as-formula { background: var(--panel-2); border: 1px dashed var(--line); border-radius: 8px; padding: 6px 8px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: #f3e3bc !important; }
+.as-pos { color: var(--green) !important; font-weight: 600; }
+@media (max-width: 640px) {
+  .as-chip { font-size: 12px; padding: 4px 8px; }
+  .as-sec p { font-size: 12px; }
+}
+.as-chip.active { border-color: var(--gold); background: #3a3327; color: #fff3d6; }
