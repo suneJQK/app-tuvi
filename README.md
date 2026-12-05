@@ -1,1 +1,67 @@
-# app-tuvi
+# app-tuvi – Dịch Màn Hình (Screen Translator cho Android)
+
+Ứng dụng Android dịch **trực tiếp mọi nội dung đang hiển thị trên màn hình điện thoại** (game, truyện tranh,
+mạng xã hội, ứng dụng nước ngoài…) bằng chức năng **ghi màn hình / truyền (cast) màn hình** của Android
+(`MediaProjection`). Nhận dạng chữ (OCR) và dịch đều chạy **ngay trên máy** bằng Google ML Kit.
+
+## Tính năng
+
+| | |
+|---|---|
+| 🎥 Thu màn hình | Dùng `MediaProjection` → `VirtualDisplay` → `ImageReader` (cùng cơ chế với ghi/cast màn hình) |
+| 🔤 OCR trên máy | ML Kit Text Recognition v2: chữ Latin, Trung, Nhật, Hàn, Devanagari (Hindi) |
+| 🌐 Dịch ngoại tuyến | ML Kit Translate + tự nhận diện ngôn ngữ (Language ID) |
+| 🫧 Bong bóng nổi | Kéo thả, chạm để dịch, nhấn giữ để mở cài đặt |
+| 🪟 Chế độ **Lớp phủ** | Chạm bong bóng → bản dịch được vẽ đè lên đúng vị trí chữ gốc. Chạm để đóng |
+| 💬 Chế độ **Phụ đề trực tiếp** | Tự quét màn hình liên tục (0.5–5 giây/lần), chỉ dịch lại khi nội dung thay đổi, hiện bản dịch trong khung nổi kéo được (tạm dừng / dịch lại / tắt) |
+| 🔄 Xoay màn hình | Tự đổi kích thước vùng chụp khi xoay ngang/dọc |
+
+Ngôn ngữ đích mặc định: **Tiếng Việt**.
+
+## Cách dùng
+
+1. Cài APK, mở ứng dụng **Dịch Màn Hình**.
+2. Chọn ngôn ngữ nguồn (hoặc *Tự động*) và ngôn ngữ đích, chọn chế độ hiển thị.
+3. Cấp quyền **Hiển thị trên ứng dụng khác**.
+4. Bấm **Bắt đầu dịch màn hình** → khi Android hỏi quyền ghi / truyền màn hình, chọn **Toàn bộ màn hình**.
+5. Mở ứng dụng cần dịch và chạm bong bóng nổi.
+6. Tắt bằng nút **Dừng** trên thông báo, nút ✕ trên khung phụ đề hoặc trong ứng dụng.
+
+> Lần đầu dùng một ngôn ngữ cần Internet để tải gói dịch (~30MB/ngôn ngữ). Có thể bấm
+> “Tải trước gói ngôn ngữ” để chuẩn bị sẵn và dùng hoàn toàn ngoại tuyến.
+
+## Tải APK
+
+Mỗi lần push, GitHub Actions (`.github/workflows/android.yml`) tự build file APK debug.
+Vào tab **Actions** → chọn lần build mới nhất → tải artifact **ScreenTranslator-debug-apk**.
+
+## Tự build
+
+Yêu cầu JDK 17 + Android SDK (API 34). Mở thư mục bằng Android Studio, hoặc:
+
+```bash
+./gradlew assembleDebug
+# APK: app/build/outputs/apk/debug/app-debug.apk
+```
+
+## Cấu trúc mã nguồn
+
+```
+app/src/main/java/com/tuvi/screentranslator/
+├── MainActivity.kt            # Màn hình cài đặt, xin quyền overlay + MediaProjection
+├── ScreenTranslateService.kt  # Foreground service (type mediaProjection), điều phối chụp → OCR → dịch → hiển thị
+├── ScreenCapturer.kt          # VirtualDisplay + ImageReader, chuyển khung hình thành Bitmap
+├── TranslatorEngine.kt        # ML Kit OCR + nhận diện ngôn ngữ + dịch, có cache
+├── OverlayController.kt       # Bong bóng nổi, lớp phủ bản dịch, khung phụ đề
+├── TranslationOverlayView.kt  # View vẽ bản dịch đè lên vị trí chữ gốc (tự co giãn cỡ chữ)
+├── Languages.kt               # Danh sách ngôn ngữ nguồn/đích
+└── Prefs.kt                   # Lưu cài đặt
+```
+
+## Yêu cầu
+
+- Android 7.0 (API 24) trở lên. Đã xử lý các yêu cầu mới của Android 10–14
+  (foreground service loại `mediaProjection`, đăng ký callback trước khi tạo VirtualDisplay,
+  bắt buộc chọn ghi toàn màn hình trên Android 14+).
+- Ứng dụng có cửa sổ được đánh dấu bảo mật (`FLAG_SECURE`, ví dụ app ngân hàng, Netflix) sẽ hiện màu đen
+  khi ghi màn hình nên không dịch được – đây là giới hạn của Android.
