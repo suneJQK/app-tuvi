@@ -56,6 +56,9 @@ sleep 10
 adb exec-out screencap -p > $OUT/4_translated.png
 
 adb logcat -d > $OUT/logcat.txt
+# Kiểm tra dịch vụ & bong bóng nổi có đang chạy không
+adb shell dumpsys window windows | grep -iE "screentranslator" | head -20 > $OUT/windows.txt
+grep -c "ScreenTranslateService" <(adb shell dumpsys activity services $PKG) > $OUT/service_running.txt || true
 adb shell dumpsys activity services $PKG > $OUT/services.txt
 if grep -qE "FATAL EXCEPTION|ANR in $PKG" $OUT/logcat.txt; then
   grep -A40 -E "FATAL EXCEPTION|ANR in" $OUT/logcat.txt > $OUT/crash.txt

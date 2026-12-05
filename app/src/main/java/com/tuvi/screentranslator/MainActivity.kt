@@ -39,8 +39,7 @@ class MainActivity : AppCompatActivity() {
                 ContextCompat.startForegroundService(
                     this, ScreenTranslateService.startIntent(this, result.resultCode, data)
                 )
-                Toast.makeText(this, "Đã bật! Mở ứng dụng cần dịch rồi chạm bong bóng nổi.", Toast.LENGTH_LONG).show()
-                moveTaskToBack(true)
+                Toast.makeText(this, "Đã bật! Thoát ra, mở ứng dụng cần dịch rồi chạm bong bóng nổi.", Toast.LENGTH_LONG).show()
             } else {
                 Toast.makeText(this, "Bạn chưa cho phép ghi màn hình", Toast.LENGTH_SHORT).show()
             }
@@ -67,6 +66,8 @@ class MainActivity : AppCompatActivity() {
             if (ScreenTranslateService.running.value) ScreenTranslateService.stop(this) else startFlow()
         }
 
+        showLastCrashIfAny()
+
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 ScreenTranslateService.running.collect { running ->
@@ -74,6 +75,25 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
+    }
+
+    /** Nếu lần trước app bị crash → hiện nội dung lỗi để người dùng sao chép gửi lại. */
+    private fun showLastCrashIfAny() {
+        val file = App.crashFile(this)
+        if (!file.exists()) return
+        val report = runCatching { file.readText() }.getOrDefault("")
+        file.delete()
+        if (report.isBlank()) return
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Lần trước ứng dụng bị lỗi")
+            .setMessage(report.take(3000))
+            .setPositiveButton("Sao chép lỗi") { _, _ ->
+                val cm = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("crash", report))
+                Toast.makeText(this, "Đã sao chép – hãy dán gửi cho nhà phát triển", Toast.LENGTH_LONG).show()
+            }
+            .setNegativeButton("Đóng", null)
+            .show()
     }
 
     override fun onResume() {
