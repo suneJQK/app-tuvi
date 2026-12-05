@@ -2,7 +2,7 @@
 import { createEngine } from "./engine.js";
 import {
   CHI, GIO_LABEL, esc, renderBoard, renderCach, renderCachTinh, renderHanCards, renderHanGio,
-  renderHanStrip, renderLichThang, renderLuuBang, renderPalaces, renderProfiles, renderSao,
+  renderBoardLegend, renderHanStrip, renderLichThang, renderLuuBang, renderPalaces, renderProfiles, renderSao,
   renderVanTable,
 } from "./render.js";
 
@@ -160,6 +160,7 @@ function renderAll() {
   showForm(false);
   $("#board").innerHTML = renderBoard(r, state.selected);
   drawRelations(state.selected);
+  $("#board-legend").innerHTML = renderBoardLegend();
   $("#han-strip-slot").innerHTML = renderHanStrip(r);
 
   $("#v-date").value = isoDate(state.view.nam_xem, state.view.thang_xem, state.view.ngay_xem);

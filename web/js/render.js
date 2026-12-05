@@ -136,99 +136,131 @@ function luuLine(m) {
   return `<div class="luu-line">${part("T", m.thang, (i) => i.n)}${part("N", m.ngay, (i) => i.n)}${part("G", m.gio, (i) => i.n)}</div>`;
 }
 
-/** Ô cung trên bàn: gọn, vừa khung hình. Đầy đủ sao nằm trong bảng cung ở ô giữa khi chạm. */
-function renderCell(p, marks, tags, selected) {
+/** Ô cung theo bố cục lá số mẫu: Can.Chi · Tên cung · số · sao · chân ô ĐV/Tràng sinh/LN. */
+function renderCell(p, tags, selected, marks = {}) {
   const row = p.vi_tri?.row ?? 1;
   const col = p.vi_tri?.column ?? 1;
-  const order = ((Number(p.cung_so) - 2 + 12) % 12) + 1;     // dùng cho bố cục điện thoại (Mệnh đứng đầu)
-  const badges = [
-    p.than_cu ? `<span class="badge than">Thân</span>` : "",
-    p.tuan ? `<span class="badge tuan">Tuần</span>` : "",
-    p.triet ? `<span class="badge triet">Triệt</span>` : "",
+  const order = ((Number(p.cung_so) - 2 + 12) % 12) + 1;     // bố cục điện thoại (Mệnh đứng đầu)
+  const stars = p.sao || { chinh: p.chinh_tinh, tot: p.phu_tinh.filter((x) => x.kind !== "hung"), hung: p.phu_tinh.filter((x) => x.kind === "hung"), trang_sinh: p.trang_sinh };
+  const hanKeys = Object.entries(tags).filter(([, c]) => c === p.cung).map(([k]) => k);
+  const el = (name) => ELEMENT_CLASS[name] || "";
+  const starLine = (st, cls) => `<div class="${cls} ${el(st.ngu_hanh)}">${esc(st.ten)}${st.dac_tinh ? ` <i>(${esc(st.dac_tinh)})</i>` : ""}</div>`;
+  const empty = stars.chinh.length === 0 ? `<div class="sc-empty">Vô chính diệu</div>` : "";
+  const colTot = stars.tot.map((x) => starLine(x, "sc")).join("");
+  const colHung = stars.hung.map((x) => starLine(x, "sc")).join("");
+  const chi = (p.can_chi || "").trim();
+  const can = chi.length > 1 ? chi.split(" ")[0] : "";
+  const tenChi = p.dia_chi || chi;
+  const dash = (list) => (list.length ? list.map((x) => `<span>${esc(x)}</span>`).join("") : "");
+  const flags = [
+    p.than_cu ? `<span class="flag than">Thân</span>` : "",
+    p.tuan ? `<span class="flag tuan">Tuần</span>` : "",
+    p.triet ? `<span class="flag triet">Triệt</span>` : "",
   ].join("");
-  const hanBadges = Object.entries(tags)
-    .filter(([, cung]) => cung === p.cung)
-    .map(([key]) => `<span class="badge han" title="${esc(TAG[key].title)}">${esc(TAG[key].abbr)}</span>`)
-    .join("");
-  const main = p.chinh_tinh.map((s) => `<div class="main-stars">${esc(s.ten)}${s.dac_tinh ? ` <i class="dac">${esc(s.dac_tinh)}</i>` : ""}</div>`).join("");
-  const minorCount = p.phu_tinh.length;
-  const dvRange = p.dai_van != null ? `${p.dai_van}–${p.dai_van + 9}` : "";
-  const elClass = ELEMENT_CLASS[p.ngu_hanh] || "";
-  const m = marks[p.cung];
-  const hasCur = !!m && (m.thang.some((x) => x.cur) || m.ngay.some((x) => x.cur) || m.gio.some((x) => x.cur));
-  return `
-      <div class="cell ${p.cung === selected ? "selected" : ""} ${p.cung === "Mệnh" ? "menh" : ""} ${hasCur ? "has-luu" : ""}"
-           style="grid-row:${row};grid-column:${col};order:${order}" role="button" tabindex="0" data-cung="${esc(p.cung)}"
-           aria-label="Cung ${esc(p.cung)}">
-        <div class="cell-head"><span class="cell-name ${elClass}">${esc(p.cung)}</span><span class="cell-chi">${esc(p.can_chi || p.dia_chi)}</span></div>
-        <div class="badges">${badges}${hanBadges}</div>
-        <div class="cell-main">${main}</div>
-        ${luuLine(m)}
-        <div class="cell-foot"><span>${esc(dvRange)}</span><span>${minorCount} sao</span></div>
-      </div>`;
+  return `<div class="cell ${p.cung === selected ? "selected" : ""} ${hanKeys.length ? "dang-han" : ""}" style="grid-row:${row};grid-column:${col};order:${order}"
+        role="button" tabindex="0" data-cung="${esc(p.cung)}" aria-label="Cung ${esc(p.cung)} ${esc(tenChi)}">
+      <div class="cell-top"><span class="c-canchi">${esc(can)}.${esc(tenChi)}</span>
+        <span class="c-name">${esc(p.cung)}${p.than_cu ? " <small>‹Thân›</small>" : ""}</span>
+        <span class="c-so">${esc(p.dai_van != null ? p.dai_van : (p.cung_so ?? ""))}</span></div>
+      ${flags ? `<div class="cell-flags">${flags}</div>` : ""}
+      <div class="cell-stars">
+        ${stars.chinh.map((x) => starLine(x, "sc sc-chinh")).join("")}${empty}
+        ${stars.tot.length || stars.hung.length ? `<div class="sc-cols"><div class="col-tot">${colTot}</div><div class="col-hung">${colHung}</div></div>` : ""}
+      </div>
+      ${luuLine(marks[p.cung])}
+      <div class="cell-foot2">
+        <span class="f-dv">${dash(hanKeys.map((k) => TAG[k].abbr)) || (p.dai_van != null ? `<em>ĐV ${p.dai_van}–${p.dai_van + 9}</em>` : "")}</span>
+        <span class="f-trang">${esc(stars.trang_sinh || "")}</span>
+        <span class="f-ln">${esc(p.tieu_van_chi || "")}</span>
+      </div>
+    </div>`;
 }
 
 export function renderBoard(result, selected) {
   const tags = hanTags(result);
   const marks = luuMarksByCung(result);
-  const cells = result.palaces.map((p) => renderCell(p, marks, tags, selected)).join("");
-  const center = selected
-    ? renderPalaceCenter(result, selected)
-    : renderSummaryCenter(result);
+  const cells = result.palaces.map((p) => renderCell(p, tags, selected, marks)).join("");
+  const center = selected ? renderPalaceCenter(result, selected) : renderSummaryCenter(result);
   return cells + center;
 }
 
-/** Ô giữa: thông tin lá số. */
+const NGU_HANH_CHIP = [["Kim", "Kim"], ["Mộc", "Mộc"], ["Thủy", "Thủy"], ["Hỏa", "Hỏa"], ["Thổ", "Thổ"]];
+
+/** Ô giữa: bảng thông tin lá số theo mẫu (Họ tên, Năm, Tháng, Ngày, Giờ, Năm xem, Âm dương, Bản mệnh…). */
 export function renderSummaryCenter(result) {
   const s = result.summary;
+  const b = result.birth || {};
+  const v = result.chart.viewing || {};
   const h = result.han || {};
-  const ln = h.luu_nguyet, lnh = h.luu_nhat, lt = h.luu_thoi;
-  const at = (x) => (x ? esc(x) : "—");
-  const rows = [
-    ["Họ tên", s.ten && s.ten !== "—" ? s.ten : "—"],
-    ["Năm sinh", s.can_chi_nam],
-    ["Bản mệnh", s.ban_menh],
-    ["Cục", s.ten_cuc],
-    ["Mệnh / Thân", `${s.cung_menh} / ${s.cung_than}`],
-    ["Mệnh chủ / Thân chủ", `${s.menh_chu} / ${s.than_chu}`],
-    ["Số sao · Cách cục", `${s.so_sao} · ${s.so_cach_cuc}`],
-  ];
-  return `<div class="center center-summary">
-      <div class="cp-head"><b>Lá số</b><span>${esc(result.chart.input?.gioi_tinh || "")}</span></div>
-      <table class="kv-table">${rows.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v || "—")}</td></tr>`).join("")}</table>
-      <div class="cp-luu">
-        <div><span>Tháng</span><b>${esc(ln?.thang_am ?? "")}</b>${at(ln?.cung_ten)}</div>
-        <div><span>Ngày</span><b>${esc(lnh?.ngay_am ?? "")}</b>${at(lnh?.cung_ten)}</div>
-        <div><span>Giờ</span><b>${esc(lt?.gio_label || lt?.gio || "—")}</b>${at(lt?.cung_ten)}</div>
+  const am = b.am_lich || {};
+  const sun = b.duong_lich ? { d: b.ngay, m: b.thang } : { d: am.ngay, m: am.thang };
+  const lunar = { d: am.ngay, m: am.thang };
+  const row = (k, v2) => `<tr><th>${esc(k)}</th><td>${esc(v2 || "—")}</td></tr>`;
+  const gioText = `${b.gio_sinh || "—"}${b.gio_sinh_khoang ? ` (${b.gio_sinh_khoang})` : ""}`;
+  const namXem = `${v.year || ""}${h.luu_nhat?.can_chi ? ` · ${v.day}/${v.month} ÂL` : ""}`;
+  return `<div class="center center-info">
+      <div class="ci-title">Lá số Tử Vi</div>
+      <table class="ci-table">
+        <tr><th>Họ tên</th><td>${esc(s.ten && s.ten !== "—" ? s.ten : "—")}</td></tr>
+        <tr><th>Năm</th><td>${esc(b.nam || "")} <span class="ci-sub">${esc(s.can_chi_nam)}</span></td></tr>
+        <tr><th>Tháng</th><td>${esc(String(sun.m || ""))}${lunar.m ? ` (${esc(lunar.m)})` : ""} <span class="ci-sub">${esc(b.can_chi_thang || "")}</span></td></tr>
+        <tr><th>Ngày</th><td>${esc(String(sun.d || ""))}${lunar.d ? ` (${esc(lunar.d)})` : ""} <span class="ci-sub">${esc(b.can_chi_ngay || "")}</span></td></tr>
+        <tr><th>Giờ</th><td>${esc(gioText)}</td></tr>
+        <tr><th>Năm xem</th><td>${esc(namXem)}${v.year ? `, ${esc(result.van?.tuoi ?? "")} tuổi` : ""}</td></tr>
+        ${row("Âm dương", s.am_duong_nam_sinh)}
+        <tr><th>Bản mệnh</th><td>${esc(s.ban_menh)} <span class="ci-sub">(${esc(s.ten_cuc)})</span></td></tr>
+        ${row("Cân lương", s.can_luong)}
+        ${row("Chủ mệnh", s.menh_chu)}
+        ${row("Chủ thân", s.than_chu)}
+        ${row("Lai nhân cung", s.lai_nhan_cung)}
+      </table>
+      <div class="ci-han">
+        <div><span>Lưu nguyệt</span><b>${esc(h.luu_nguyet?.cung_ten || "—")}</b><i>tháng ${esc(h.luu_nguyet?.thang_am ?? "—")}</i></div>
+        <div><span>Lưu nhật</span><b>${esc(h.luu_nhat?.cung_ten || "—")}</b><i>ngày ${esc(h.luu_nhat?.ngay_am ?? "—")}</i></div>
+        <div><span>Lưu thời</span><b>${esc(h.luu_thoi?.cung_ten || "—")}</b><i>${esc(h.luu_thoi?.gio_label || "chưa chọn giờ")}</i></div>
       </div>
-      <div class="legend">Xem ${esc(lnh?.duong || "")} · chạm cung để xem</div>
+      <div class="ci-legend">${NGU_HANH_CHIP.map(([label, cls]) => `<span><i class="sq ${ELEMENT_CLASS[label]}"></i>${esc(label)}</span>`).join("")}</div>
+      <div class="ci-hint">Chạm một cung để xem đầy đủ sao · ${esc(s.so_sao)} sao · ${esc(s.so_cach_cuc)} Cách cục</div>
     </div>`;
 }
 
-/** Ô giữa: thông tin một cung khi chạm. */
+/** Chú giải Tràng sinh / Miếu-Vượng-Đắc-Bình-Hãm (đặt dưới bàn số). */
+export function renderBoardLegend() {
+  return `<div class="board-legend">
+      <span><b>M:</b> Miếu</span><span><b>V:</b> Vượng</span><span><b>Đ:</b> Đắc</span>
+      <span><b>B:</b> Bình hòa</span><span><b>H:</b> Hãm</span>
+      <span class="sep"></span>
+      ${NGU_HANH_CHIP.map(([label, cls]) => `<span><i class="sq ${ELEMENT_CLASS[label] || ""}"></i>${esc(label)}</span>`).join("")}
+      <span class="sep"></span>
+      <span><i class="sq han"></i>Đang hạn</span>
+    </div>`;
+}
+
+/** Ô giữa khi chạm một cung: đầy đủ sao + quan hệ cung. */
 export function renderPalaceCenter(result, cungName) {
   const p = palaceByName(result, cungName);
   if (!p) return renderSummaryCenter(result);
   const rel = result.relations[cungName] || {};
-  const tot = p.phu_tinh.filter((x) => x.kind !== "hung");
-  const hung = p.phu_tinh.filter((x) => x.kind === "hung");
-  const names = (list) => (list.length ? list.map((x) => esc(x.ten)).join(" · ") : "Không có");
+  const stars = p.sao || { chinh: p.chinh_tinh, tot: p.phu_tinh.filter((x) => x.kind !== "hung"), hung: p.phu_tinh.filter((x) => x.kind === "hung"), trang_sinh: p.trang_sinh };
+  const names = (list) => (list.length ? list.map((x) => `<span class="${ELEMENT_CLASS[x.ngu_hanh] || ""}">${esc(x.ten)}</span>`).join(" · ") : "Không có");
   const tags = hanTags(result);
   const hanNames = Object.entries(tags).filter(([, c]) => c === cungName).map(([k]) => TAG[k].title);
   const dvRange = p.dai_van != null ? `${p.dai_van}–${p.dai_van + 9} tuổi` : "—";
+  const relText = (list) => (list || []).map((x) => `${esc(x.cung)} (${esc(x.dia_chi)})`).join(" · ") || "—";
   return `<div class="center center-palace">
-      <div class="cp-head"><b class="${ELEMENT_CLASS[p.ngu_hanh] || ""}">Cung ${esc(p.cung)}</b><span>${esc(p.can_chi || p.dia_chi)}</span>
+      <div class="cp-head"><b class="${ELEMENT_CLASS[p.ngu_hanh] || ""}">${esc(p.cung)}</b><span>${esc(p.can_chi || p.dia_chi)}</span>
         <button type="button" class="btn small-btn" data-close aria-label="Đóng">Đóng</button></div>
       <table class="kv-table">
         <tr><th>Địa chi · Ngũ hành</th><td>${esc(p.dia_chi)} · ${esc(p.ngu_hanh)}</td></tr>
-        <tr><th>Âm dương · Tràng sinh</th><td>${esc(p.am_duong)} · ${esc(p.trang_sinh || "—")}</td></tr>
+        <tr><th>Âm dương · Tràng sinh</th><td>${esc(p.am_duong_text || p.am_duong)} · ${esc(stars.trang_sinh || "—")}</td></tr>
         <tr><th>Đại vận · Tiểu vận</th><td>${esc(dvRange)} · ${esc(p.tieu_van_chi || "—")}</td></tr>
         <tr><th>Đang hạn</th><td>${esc(hanNames.join(", ") || "—")}</td></tr>
+        <tr><th>Tam hợp · Xung</th><td>${relText(rel.tam_hop)} · ${relText(rel.xung_chieu)}</td></tr>
       </table>
-      <div class="cp-sec"><b>Chính tinh:</b> ${p.chinh_tinh.length ? p.chinh_tinh.map((x) => `${esc(x.ten)}${x.dac_tinh ? ` (${esc(x.dac_tinh)})` : ""}`).join(" · ") : "Không có"}</div>
-      <div class="cp-sec"><b>Sao tốt:</b> ${names(tot)}</div>
-      <div class="cp-sec"><b>Hung tinh:</b> ${names(hung)}</div>
-      <div class="cp-sec"><b>Tam hợp:</b> ${esc((rel.tam_hop || []).map((x) => x.cung).join(" · ") || "—")} · <b>Xung chiếu:</b> ${esc((rel.xung_chieu || []).map((x) => x.cung).join(" · ") || "—")}</div>
+      <div class="cp-sec"><b>Chính tinh:</b> ${p.chinh_tinh.length ? p.chinh_tinh.map((x) => `<span class="${ELEMENT_CLASS[x.ngu_hanh] || ""}">${esc(x.ten)}</span>${x.dac_tinh ? ` (${esc(x.dac_tinh)})` : ""}`).join(" · ") : "Vô chính diệu"}</div>
+      <div class="cp-sec"><b>Sao tốt (${stars.tot.length}):</b> ${names(stars.tot)}</div>
+      <div class="cp-sec"><b>Hung tinh (${stars.hung.length}):</b> ${names(stars.hung)}</div>
+      <div class="cp-sec"><b>Nhị hợp:</b> ${relText(rel.nhi_hop)} · <b>Giáp:</b> ${relText(rel.giap_cung)}</div>
     </div>`;
 }
 

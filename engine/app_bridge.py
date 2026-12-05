@@ -339,6 +339,12 @@ def chart_summary(chart: dict[str, Any]) -> dict[str, Any]:
         "so_sao": sum(len(all_stars(p)) for p in palaces),
         "so_cach_cuc": len(as_list((chart.get("cach_cuc_analysis") or {}).get("matched"))),
         "ngu_hanh_cung": counts,
+        "am_duong_nam_sinh": am_duong_nam_sinh(tb.get("can_nam"), tb.get("nam_nu")),
+        "ten_cuc": tb.get("ten_cuc") or "—",
+        "menh_chu": tb.get("menh_chu") or "—",
+        "than_chu": tb.get("than_chu") or "—",
+        "can_luong": can_luong(" ".join(x for x in (tb.get("can_nam"), tb.get("chi_nam")) if x)),
+        "lai_nhan_cung": tb.get("lai_nhan_cung") or tb.get("lai_nhan") or "—",
     }
 
 
@@ -756,6 +762,72 @@ def month_grid(year: int, month: int, tz: float) -> dict[str, Any]:
 
 
 
+# ----------------------------------------------------------------- thông tin lá số
+
+CAN_CHI_HOUR_LABEL = ["23–01", "01–03", "03–05", "05–07", "07–09", "09–11", "11–13", "13–15", "15–17", "17–19", "19–21", "21–23"]
+GIOI_TINH_CODE = {"Nam": "1", "Nữ": "0", "nam": "1", "nữ": "0", "nu": "0"}
+AM_DUONG_LABEL = {"1": "Dương", "0": "Âm", "-1": "Âm", "D": "Dương", "A": "Âm"}
+
+
+def am_duong_text(value: Any) -> str:
+    """Chuẩn hóa cờ âm/dương của engine (1/-1, D/A, 0/1) thành chữ."""
+    key = str(value if value is not None else "").strip()
+    if key in AM_DUONG_LABEL:
+        return AM_DUONG_LABEL[key]
+    lowered = key.lower()
+    if lowered.startswith("dương") or lowered == "duong":
+        return "Dương"
+    if lowered.startswith("âm") or lowered in ("am", "a"):
+        return "Âm"
+    return key or "—"
+
+
+CAN_DUONG = frozenset(("Giáp", "Bính", "Mậu", "Canh", "Nhâm"))
+
+
+def am_duong_nam_sinh(can_nam: Any, nam_nu: Any) -> str:
+    """"Dương Nam" / "Âm Nữ" … theo Can năm sinh (Can dương: Giáp Bính Mậu Canh Nhâm)."""
+    can = str(can_nam or "").strip().split(" ")[-1]
+    gioi = "Nữ" if str(nam_nu or "").strip().lower().startswith(("n", "f", "0")) and str(nam_nu) != "Nam" else str(nam_nu or "").strip()
+    if not can:
+        return gioi or "—"
+    duong = "Dương" if can in CAN_DUONG else "Âm"
+    return f"{duong} {gioi}".strip()
+
+
+def can_luong(can_chi_nam: str) -> str:
+    """Cân lương cổ pháp theo Can Chi năm sinh (3 lạng 4 chỉ, 4 lạng 3 chỉ …)."""
+    table = {
+        "Giáp Tý": 12, "Ất Sửu": 8, "Bính Dần": 7, "Đinh Mão": 7, "Mậu Thìn": 12, "Kỷ Tỵ": 5,
+        "Canh Ngọ": 9, "Tân Mùi": 8, "Nhâm Thân": 7, "Quý Dậu": 8, "Giáp Tuất": 5, "Ất Hợi": 9,
+        "Bính Tý": 16, "Đinh Sửu": 8, "Mậu Dần": 8, "Kỷ Mão": 19, "Canh Thìn": 12, "Tân Tỵ": 6,
+        "Nhâm Ngọ": 8, "Quý Mùi": 7, "Giáp Thân": 5, "Ất Dậu": 15, "Bính Tuất": 6, "Đinh Hợi": 16,
+        "Mậu Tý": 15, "Kỷ Sửu": 8, "Canh Dần": 9, "Tân Mão": 12, "Nhâm Thìn": 10, "Quý Tỵ": 7,
+        "Giáp Ngọ": 15, "Ất Mùi": 6, "Bính Thân": 5, "Đinh Dậu": 14, "Mậu Tuất": 5, "Kỷ Hợi": 9,
+        "Canh Tý": 7, "Tân Sửu": 7, "Nhâm Dần": 9, "Quý Mão": 12, "Giáp Thìn": 8, "Ất Tỵ": 7,
+        "Bính Ngọ": 13, "Đinh Mùi": 5, "Mậu Thân": 5, "Kỷ Dậu": 14, "Canh Tuất": 9, "Tân Hợi": 16,
+        "Nhâm Tý": 5, "Quý Sửu": 7, "Giáp Dần": 12, "Ất Mão": 12, "Bính Thìn": 8, "Đinh Tỵ": 6,
+        "Mậu Ngọ": 19, "Kỷ Mùi": 6, "Canh Thân": 8, "Tân Dậu": 16, "Nhâm Tuất": 10, "Quý Hợi": 8,
+    }
+    weight = table.get(str(can_chi_nam or "").strip())
+    if weight is None:
+        return "—"
+    return f"{weight // 10} lạng {weight % 10} chỉ" if weight >= 10 else f"{weight} chỉ"
+
+
+def palace_stars(palace: dict[str, Any]) -> dict[str, Any]:
+    """Sao của một cung chia 4 nhóm như lá số mẫu: sao chính, sao tốt, sao xấu, vòng Tràng Sinh."""
+    chinh = [_star_view(s, "Chính tinh") for s in as_list(palace.get("chinh_tinh"))]
+    tot: list[dict[str, Any]] = []
+    hung: list[dict[str, Any]] = []
+    for star in as_list(palace.get("phu_tinh")):
+        item = _star_view(star, "Phụ tinh")
+        (hung if item["kind"] == "hung" else tot).append(item)
+    trang_sinh = str(palace.get("vong_trang_sinh") or palace.get("trang_sinh") or "").strip()
+    return {"chinh": chinh, "tot": tot, "hung": hung, "trang_sinh": trang_sinh,
+            "has_chinh": any(s["kind"] == "chinh" for s in chinh)}
+
+
 # ----------------------------------------------------------------- entry
 
 def tinh_la_so(payload: str) -> str:
@@ -827,6 +899,16 @@ def tinh_la_so(payload: str) -> str:
             "han": {**han_hien_tai(chart), **han_moi, "lich_thang": lich_thang},
             "birth": {
                 "duong_lich": bool(duong),
+                "ngay": ngay, "thang": thang, "nam": nam,
+                "gio_sinh_so": norm.hour,
+                "gio_sinh_khoang": CAN_CHI_HOUR_LABEL[norm.hour - 1] if 1 <= norm.hour <= 12 else "",
+                "gioi_tinh": p.get("gioi_tinh"),
+                "can_chi_nam": " ".join(x for x in (chart_summary(chart).get("can_chi_nam"),) if x),
+                "can_chi_ngay": _safe(lambda: can_chi_ngay(birth_solar_date, tz)),
+                "can_chi_thang": " ".join(x for x in (
+                    (chart.get("thien_ban") or {}).get("can_thang"),
+                    (chart.get("thien_ban") or {}).get("chi_thang")) if x),
+                "am_duong_nam_sinh": am_duong_nam_sinh(chart.get("thien_ban", {}).get("can_nam"), chart.get("thien_ban", {}).get("nam_nu")),
                 "am_lich": {"ngay": birth_lunar[0], "thang": birth_lunar[1], "nam": birth_lunar[2]},
                 "am_lich_text": f"{birth_lunar[0]}/{birth_lunar[1]}/{birth_lunar[2]}",
                 "gio_sinh": BRANCH_ORDER[norm.hour - 1] if 1 <= norm.hour <= 12 else None,
@@ -850,6 +932,8 @@ def tinh_la_so(payload: str) -> str:
                     "vi_tri": pl.get("vi_tri"),
                     "chinh_tinh": [_star_view(s, "Chính tinh") for s in as_list(pl.get("chinh_tinh"))],
                     "phu_tinh": [_star_view(s, "Phụ tinh") for s in as_list(pl.get("phu_tinh"))],
+                    "sao": palace_stars(pl),
+                    "am_duong_text": am_duong_text(pl.get("am_duong")),
                 }
                 for pl in palaces
             ],
