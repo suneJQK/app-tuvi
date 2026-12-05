@@ -70,10 +70,13 @@ class TranslatorEngine {
         online: Boolean,
     ): List<TranslatedBlock> {
         val segments = SegmentBuilder.build(text, source.script, 1f / scale)
+        Log.i(TAG, "OCR: ${text.textBlocks.size} blocks -> ${segments.size} segments: " +
+            segments.take(12).joinToString(" | ") { it.text })
         if (segments.isEmpty()) return emptyList()
 
         if (online) {
             translateOnline(segments, source.code, targetCode)?.let { return it }
+            Log.w(TAG, "online translation failed -> offline")
             val now = System.currentTimeMillis()
             if (now - lastOfflineNotice > 60_000) {
                 lastOfflineNotice = now
@@ -93,7 +96,7 @@ class TranslatorEngine {
         if (missing.isNotEmpty()) {
             val translated = OnlineTranslator.translate(missing, src, tgt) ?: return null
             missing.forEachIndexed { i, t -> cache.put(keyOf(t), translated[i]) }
-            Log.d(TAG, "online: " + missing.zip(translated).take(8).joinToString(" | ") { "${it.first} => ${it.second}" })
+            Log.i(TAG, "online: " + missing.zip(translated).take(8).joinToString(" | ") { "${it.first} => ${it.second}" })
         }
         return segments.mapNotNull { seg ->
             val tr = cache.get(keyOf(seg.text)) ?: return@mapNotNull null

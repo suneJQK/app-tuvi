@@ -197,6 +197,7 @@ class ScreenTranslateService : Service(), OverlayController.Listener {
                 ov.setBusy(true)
                 delay(280) // chờ khung hình mới (không còn lớp phủ cũ)
                 val frame = capturer?.capture(ov.ownWindowRects())
+                Log.i(TAG, "overlay pass: frame=${frame?.bitmap?.width}x${frame?.bitmap?.height}")
                 if (frame == null) {
                     toast("Chưa nhận được hình ảnh màn hình, thử lại sau giây lát")
                     return@launch
@@ -206,6 +207,7 @@ class ScreenTranslateService : Service(), OverlayController.Listener {
                 } finally {
                     frame.bitmap.recycle()
                 }
+                Log.i(TAG, "overlay pass: ${blocks.size} blocks")
                 ov.showTranslations(blocks)
             } catch (t: Throwable) {
                 Log.e(TAG, "overlay pass failed", t)
@@ -251,6 +253,7 @@ class ScreenTranslateService : Service(), OverlayController.Listener {
     // ------------------------------------------------------------------- Sự kiện giao diện
 
     override fun onBubbleTap() {
+        Log.i(TAG, "bubble tap, mode=${prefs.mode}, busy=$busy")
         val ov = overlays ?: return
         when (prefs.mode) {
             TranslateMode.OVERLAY -> if (ov.isOverlayShown) ov.hideTranslations() else runOverlayPass()

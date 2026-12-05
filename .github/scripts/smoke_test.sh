@@ -72,6 +72,8 @@ sleep 3
 adb exec-out screencap -p > $OUT/4_translated.png
 
 adb logcat -d > $OUT/logcat.txt
+APP_PID=$(adb shell pidof $PKG | tr -d '\r')
+adb logcat -d --pid=$APP_PID > $OUT/app_log.txt 2>/dev/null || true
 # Kiểm tra dịch vụ & bong bóng nổi có đang chạy không
 adb shell dumpsys window windows | grep -E "Window\{.*(screentranslator|ScreenTranslator)" | head -20 > $OUT/windows.txt
 grep -c "ScreenTranslateService" <(adb shell dumpsys activity services $PKG) > $OUT/service_running.txt || true
