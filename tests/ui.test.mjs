@@ -150,6 +150,43 @@ test("lưu hồ sơ và mở lại hồ sơ", async () => {
   assert.equal($("#f-ten").value, "Nguyễn Văn A");
 });
 
+test("lưu hồ sơ không tự xóa khi đã có 50 hồ sơ và báo lỗi nếu bộ nhớ đầy", () => {
+  const key = "tuvi.profiles.v1";
+  const original = win.localStorage.getItem(key);
+  const current = JSON.parse(win.localStorage.getItem("tuvi.last.v1")).birth;
+  const profiles = Array.from({ length: 50 }, (_, i) => ({
+    label: `Hồ sơ ${i}`, birth: { ...current, ten: `Hồ sơ ${i}` }, savedAt: i,
+  }));
+  win.localStorage.setItem(key, JSON.stringify(profiles));
+  click($("#btn-save-bar"));
+  let saved = JSON.parse(win.localStorage.getItem(key));
+  assert.equal(saved.length, 51);
+  assert.ok(saved.some((p) => p.label === "Hồ sơ 49"));
+
+  const storageProto = Object.getPrototypeOf(win.localStorage);
+  const setItem = storageProto.setItem;
+  storageProto.setItem = () => { throw new win.DOMException("full", "QuotaExceededError"); };
+  try {
+    click($("#btn-save-bar"));
+    assert.ok($("#toast").classList.contains("error"));
+    assert.match($("#toast").textContent, /Không lưu được hồ sơ/);
+    assert.equal(JSON.parse(win.localStorage.getItem(key)).length, 51);
+  } finally {
+    storageProto.setItem = setItem;
+    if (original === null) win.localStorage.removeItem(key);
+    else win.localStorage.setItem(key, original);
+  }
+});
+
+test("cảnh báo khi lập lá số có ngày sinh trong tương lai", () => {
+  click($("#btn-new"));
+  $("#f-ngay").value = 1; $("#f-thang").value = 1; $("#f-nam").value = 2199;
+  submit($("#form-birth"));
+  assert.ok($("#toast").classList.contains("error"));
+  assert.match($("#toast").textContent, /trước ngày sinh.*tương lai/);
+  click($("#btn-form-close"));
+});
+
 test("tài liệu an sao là mục riêng, chọn sao hiện cách an", async () => {
   click($('.fn[data-view="view-an-sao"]'));
   await wait(50);
@@ -191,8 +228,10 @@ test("menu tạo lá số mới và lựa chọn tháng nhuận", async () => {
 
 test("không báo thành công nếu tính hạn thất bại", () => {
   click($('.fn[data-view="view-van"]'));
+  const previous = $("#v-date").value;
   $("#v-date").value = "9999-12-31";
   submit($("#form-view"));
+  assert.equal($("#v-date").value, previous);
   assert.ok($("#toast").classList.contains("error"));
   assert.doesNotMatch($("#toast").textContent, /Đã tính hạn/);
 });
@@ -219,4 +258,26 @@ test("mở lại app giữ ngày xem, giờ xem và tháng nhuận đã lưu", a
   assert.equal($("#v-gio").value, "5");
   assert.equal($("#f-nhuan").value, "1");
   assert.match($("#birth-text").textContent, /nhuận/);
+});
+
+test("lá số cũ có ngày xem sai không làm báo lỗi nạp engine", async () => {
+  const last = JSON.parse(win.localStorage.getItem("tuvi.last.v1"));
+  last.view = { nam_xem: 2022, thang_xem: 1, ngay_xem: 1, gio_xem: null };
+  const html = indexHTML.replace(/<script[\s\S]*?<\/script>/g, "");
+  const dom = new JSDOM(html, { url: "http://localhost/", pretendToBeVisual: true, runScripts: "outside-only" });
+  win = dom.window;
+  globalThis.window = win;
+  globalThis.document = win.document;
+  Object.defineProperty(globalThis, "localStorage", { value: win.localStorage, configurable: true });
+  globalThis.HTMLElement = win.HTMLElement;
+  win.scrollTo = () => {};
+  win.localStorage.setItem("tuvi.last.v1", JSON.stringify(last));
+  win.loadPyodide = () => loadPyodide({ indexURL: join(root, "node_modules", "pyodide") + "/" });
+  const fetchStub = async () => ({ ok: true, json: async () => readBundle() });
+  win.fetch = fetchStub;
+  globalThis.fetch = fetchStub;
+  await import(join(root, "web", "js", "app.js") + "?invalid=" + Date.now());
+  await waitFor(() => $("#toast").textContent.includes("Không mở được lá số"));
+  assert.match($("#engine-status").textContent, /Sẵn sàng/);
+  assert.match($("#toast").textContent, /trước ngày sinh/);
 });

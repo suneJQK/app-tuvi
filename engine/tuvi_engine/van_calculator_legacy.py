@@ -169,13 +169,24 @@ def _engine_dai_van_items(chart: dict[str, Any]) -> list[dict[str, Any]]:
     return items
 
 
+def _birth_lunar_year(chart: dict[str, Any]) -> int:
+    """Năm âm của ngày sinh, độc lập với cách người dùng nhập âm hay dương."""
+    inp = chart.get("input") or {}
+    year = int(inp["nam"])
+    if not inp.get("duong_lich", True):
+        return year
+    from ._engine.Lich_HND import S2L
+    return int(S2L(int(inp["ngay"]), int(inp["thang"]), year,
+                   float(inp.get("time_zone", 7.0)))[2])
+
+
 def _tuoi_xem(birth_year: int, target_year: int) -> int:
     return target_year - birth_year + 1
 
 
 def _current_dai_van(chart: dict[str, Any], target_year: int) -> dict[str, Any] | None:
     input_data = chart.get("input", {})
-    birth_year = int(input_data["nam"])
+    birth_year = _birth_lunar_year(chart)
     age = _tuoi_xem(birth_year, target_year)
     items = _engine_dai_van_items(chart)
     current = next((x for x in items if x["tuoi_bat_dau"] <= age <= x["tuoi_ket_thuc"]), None)
@@ -373,7 +384,7 @@ def calculate_van_layers(
     birth_can = _birth_year_can(chart)
     birth_branch = _birth_year_branch(chart)
     direction = _dv_direction(birth_can, gender)
-    age = _tuoi_xem(birth_year, target_year)
+    age = _tuoi_xem(_birth_lunar_year(chart), target_year)
     dv = _current_dai_van(chart, target_year)
 
     tieu_van = _tieu_van_source_mapping(birth_branch, target_year_branch, gender) if birth_branch is not None else None

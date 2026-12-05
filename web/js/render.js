@@ -371,7 +371,7 @@ export function renderCachTinh(result) {
   return `<details class="card cach-tinh" ${result.han?.luu_thoi?.cung_ten ? "" : "open"}>
       <summary>Cách tính hạn ngày · hạn giờ (Đấu quân → Lưu thời)</summary>
       <ol class="step-list">${items}</ol>
-      <p class="hint">Canh giờ: Tý 23–01, Sửu 01–03 … Hợi 21–23. Can của giờ theo Ngũ Thử Độn (giờ Tý cùng Can với ngày).</p>
+      <p class="hint">Canh giờ: Tý 23–01, Sửu 01–03 … Hợi 21–23. Can giờ khởi theo Can ngày: Giáp/Kỷ → Giáp Tý; Ất/Canh → Bính Tý; Bính/Tân → Mậu Tý; Đinh/Nhâm → Canh Tý; Mậu/Quý → Nhâm Tý.</p>
     </details>`;
 }
 

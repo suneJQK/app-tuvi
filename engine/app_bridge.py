@@ -211,7 +211,7 @@ def can_chi_ngay(day: Any, tz: float = 7.0) -> str:
 
 
 def gio_info(gio_so: int, can_ngay: int) -> dict[str, Any]:
-    """Tên giờ + Can giờ theo quy tắc Ngũ Thử Độn (giờ Tý lấy Can của ngày)."""
+    """Tên giờ + Can giờ theo Ngũ Thử Độn, dựa vào Can ngày và Chi giờ."""
     can_gio = (int(can_ngay) - 1) * 2 + (int(gio_so) - 1)
     ten_gio = BRANCH_ORDER[int(gio_so) - 1]
     can = CAN_NAMES[can_gio % 10]
@@ -299,7 +299,8 @@ def luu_han_theo_quy_tac(
                       else f"Tý tại cung {chi_ngay}, thuận mỗi canh giờ một cung. Chọn giờ xem để ra cung hạn giờ.")},
         {"buoc": 6, "nhan": "Can Chi ngày xem",
          "noi_dung": f"Ngày {view.isoformat()} là {can_chi_ngay(view, tz)}; Can ngày quyết định Can của 12 canh giờ "
-                     f"(Ngũ Thử Độn): giờ Tý cùng Can với ngày."},
+                     f"(Ngũ Thử Độn): ngày Giáp/Kỷ khởi Giáp Tý, Ất/Canh khởi Bính Tý, "
+                     f"Bính/Tân khởi Mậu Tý, Đinh/Nhâm khởi Canh Tý, Mậu/Quý khởi Nhâm Tý."},
     ]
     dau_quan_info = {
         "nam_am": ly, "cung_ten": pal_dq["cung_ten"], "dia_chi": pal_dq["dia_chi"],
@@ -747,7 +748,7 @@ def month_grid(year: int, month: int, tz: float) -> dict[str, Any]:
     from tuvi_engine._engine.Lich_HND import S2L
 
     weeks: list[list[dict[str, Any] | None]] = []
-    for week in Calendar(firstweekday=0).monthdatescalendar(int(year), int(month)):
+    for week in Calendar(firstweekday=6).monthdatescalendar(int(year), int(month)):
         row: list[dict[str, Any] | None] = []
         for day in week:
             if day.month != int(month):
@@ -861,13 +862,19 @@ def tinh_la_so(payload: str) -> str:
         analyzed.setdefault("input", {})["lich"] = "Dương lịch" if duong else "Âm lịch"
         chart = normalize_engine_chart(analyzed)
 
-        nam_xem = int(p.get("nam_xem") or nam)
+        birth_lunar = solar_to_lunar(ngay, thang, nam, tz) if duong else (ngay, thang, nam)
+        birth_solar_date = (ngay, thang, nam) if duong else _lunar_to_solar(ngay, thang, nam, tz, leap)
+        birth_date = date(birth_solar_date[2], birth_solar_date[1], birth_solar_date[0])
+        nam_xem = int(p.get("nam_xem") or birth_date.year)
         thang_xem = p.get("thang_xem")
         ngay_xem = p.get("ngay_xem")
         gio_xem = p.get("gio_xem")
         thang_xem = int(thang_xem) if thang_xem else None
         ngay_xem = int(ngay_xem) if ngay_xem else None
         gio_xem = int(gio_xem) if gio_xem else None
+        if nam_xem < birth_date.year or (thang_xem and ngay_xem and
+                                        date(nam_xem, thang_xem, ngay_xem) < birth_date):
+            raise EngineError("Ngày xem không được trước ngày sinh; hãy kiểm tra ngày sinh (có thể ở tương lai).")
         try:
             calc = calculate_chart(chart, year=nam_xem, month=thang_xem, day=ngay_xem, hour=gio_xem)
         except ValueError as exc:
@@ -886,8 +893,6 @@ def tinh_la_so(payload: str) -> str:
                 lich_thang = None
 
         norm = normalize_birth_input(ngay, thang, nam, p["gio_sinh"], p["gioi_tinh"], "", duong, tz, leap)
-        birth_lunar = solar_to_lunar(ngay, thang, nam, tz) if duong else (ngay, thang, nam)
-        birth_solar_date = (ngay, thang, nam) if duong else _lunar_to_solar(ngay, thang, nam, tz, leap)
         from tuvi_engine._engine.Lich_HND import S2L
         birth_leap = bool(S2L(*birth_solar_date, tz)[3])
         han_moi: dict[str, Any] = {}

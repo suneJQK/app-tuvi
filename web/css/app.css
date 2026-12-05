@@ -439,7 +439,7 @@ tr.current td:first-child { border-left: 3px solid var(--gold); }
 .col-tot { text-align: left; }
 .col-hung { text-align: right; }
 
-/* màu ngũ hành trên nền sáng */
+/* Màu sao và ô chú thích dùng chung bảng màu trên nền lá số sáng. */
 .board .el-kim { color: #7d7d7d; } .board .el-moc { color: #16743a; }
 .board .el-thuy { color: #10161c; } .board .el-hoa { color: #c1281f; }
 .board .el-tho { color: #cf7c12; }
@@ -468,9 +468,12 @@ tr.current td:first-child { border-left: 3px solid var(--gold); }
 .ci-legend { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 10.5px; color: #333; border-top: 1px solid #c9c3b2; padding-top: 5px; }
 .ci-legend span, .board-legend span { display: inline-flex; align-items: center; gap: 4px; }
 .sq { width: 9px; height: 9px; border-radius: 1px; display: inline-block; background: #ccc; }
-.ci-legend .sq.el-kim { background: #9b9b9b; } .ci-legend .sq.el-moc { background: #1d8a45; }
-.ci-legend .sq.el-thuy { background: #111; } .ci-legend .sq.el-hoa { background: #c1281f; }
-.ci-legend .sq.el-tho { background: #e0912a; }
+/* Cả chú thích trong ô giữa và dưới bàn số đều khớp màu chữ sao. */
+.ci-legend .sq.el-kim, .board-legend .sq.el-kim { background: #7d7d7d; }
+.ci-legend .sq.el-moc, .board-legend .sq.el-moc { background: #16743a; }
+.ci-legend .sq.el-thuy, .board-legend .sq.el-thuy { background: #10161c; }
+.ci-legend .sq.el-hoa, .board-legend .sq.el-hoa { background: #c1281f; }
+.ci-legend .sq.el-tho, .board-legend .sq.el-tho { background: #cf7c12; }
 .ci-hint { font-size: 10px; color: #6a6a6a; text-align: center; }
 
 /* Ô giữa khi chạm một cung */

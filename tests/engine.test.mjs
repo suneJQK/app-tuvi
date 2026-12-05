@@ -296,3 +296,49 @@ test("trẻ chưa vào đại vận vẫn lập được lá số", () => {
   assert.equal(r.van.rows.length, 0);
   assert.ok(r.han.luu_nhat);
 });
+
+test("cùng ngày sinh trước Tết nhập dương và âm cho cùng tuổi và vận hạn", () => {
+  const solar = { ...BIRTH, ngay: 1, thang: 1, nam: 1990, duong_lich: true };
+  const lunar = { ...BIRTH, ngay: 5, thang: 12, nam: 1989, duong_lich: false };
+  for (const year of [2023, 2024, 2026]) {
+    const view = { nam_xem: year, thang_xem: 11, ngay_xem: 1, gio_xem: 2 };
+    const a = engine.tinhLaSo({ ...solar, ...view });
+    const b = engine.tinhLaSo({ ...lunar, ...view });
+    assert.equal(a.van.tuoi, year - 1989 + 1);
+    assert.deepEqual(a.van, b.van, `vận hạn năm ${year} phải giống nhau`);
+    assert.deepEqual(a.han.dai_van, b.han.dai_van);
+    assert.deepEqual(a.han.luu_nguyet, b.han.luu_nguyet);
+  }
+});
+
+test("cột lịch đúng thứ cho mọi ngày, bao gồm Chủ nhật đầu tháng", () => {
+  for (const [year, month] of [[2026, 11], [2026, 2], [2024, 2], [2025, 12]]) {
+    const r = engine.tinhLaSo({ ...BIRTH, ...VIEW, thang_lich: { nam: year, thang: month } });
+    for (const week of r.han.lich_thang.tuan) {
+      week.forEach((day, col) => { if (day) assert.equal(day.thu, col, `${day.duong}: sai cột`); });
+    }
+    if (year === 2026 && month === 11) assert.equal(r.han.lich_thang.tuan[0][0].ngay, 1);
+  }
+});
+
+test("giải thích Ngũ Thử Độn khớp Can giờ Tý", () => {
+  const r = engine.tinhLaSo({ ...BIRTH_1996, nam_xem: 2026, thang_xem: 2, ngay_xem: 17, gio_xem: 1 });
+  assert.match(r.han.luu_nhat.can_chi, /^Nhâm /);
+  assert.equal(r.han.luu_thoi.gio_label, "Canh Tý");
+  assert.match(r.han.cach_tinh[5].noi_dung, /Đinh\/Nhâm khởi Canh Tý/);
+  assert.doesNotMatch(R.renderCachTinh(r), /cùng Can với ngày/);
+});
+
+test("ngày xem trước ngày sinh hoặc năm xem trước năm sinh bị từ chối", () => {
+  const born = { ...BIRTH, ngay: 20, thang: 5, nam: 2025 };
+  assert.throws(() => engine.tinhLaSo({ ...born, nam_xem: 2025, thang_xem: 5, ngay_xem: 19 }), /trước ngày sinh/);
+  assert.throws(() => engine.tinhLaSo({ ...born, nam_xem: 2024, thang_xem: null, ngay_xem: null }), /trước ngày sinh/);
+  const r = engine.tinhLaSo({ ...born, nam_xem: 2025, thang_xem: 5, ngay_xem: 20 });
+  assert.equal(r.palaces.length, 12);
+});
+
+test("mặc định năm xem theo năm dương của ngày sinh âm trước Tết", () => {
+  const r = engine.tinhLaSo({ ...BIRTH, ngay: 5, thang: 12, nam: 1989, duong_lich: false });
+  assert.equal(r.chart.viewing.year, 1990);
+  assert.equal(r.van.tuoi, 2);
+});

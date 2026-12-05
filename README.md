@@ -19,13 +19,15 @@
 | Danh bạ sao | Tất cả sao trên lá số, tìm kiếm, xem sao ở cung nào |
 | Hồ sơ | Lưu / mở / xóa lá số đã lập (lưu trên máy) |
 
+Tuổi vận hạn được tính theo năm âm lịch sinh và năm dương lịch xem: năm xem − năm âm sinh + 1. Cùng một ngày sinh nhập âm hoặc dương cho cùng tuổi và vận hạn.
+
 Bàn số có nhãn hạn trên từng cung: ĐV, LNĐV, TV, LN, LNg (lưu nguyệt), LNh (lưu nhật), LT (lưu thời).
 
 ### Quy tắc Đấu quân, Lưu nguyệt, Lưu nhật, Lưu thời (app tự tính, `engine/app_bridge.py`)
 - **Đấu quân năm sinh**: Địa Chi năm sinh (âm) làm tháng Giêng, nghịch đến tháng sinh (âm), rồi thuận đến giờ sinh thì dừng. Các năm sau Đấu quân thuận bàn, mỗi năm một cung.
 - **Lưu nguyệt**: tháng Giêng âm tại Đấu quân, các tháng sau thuận bàn, mỗi tháng một cung. Tháng nhuận dùng cùng cung với tháng thường cùng số; ngày âm của tháng nhuận được đếm riêng.
 - **Lưu nhật**: mồng 1 âm tại cung Lưu nguyệt, thuận, mỗi ngày một cung đến hết tháng.
-- **Lưu thời (hạn giờ)**: tại cung Lưu nhật, thuận; Tý = cung Lưu nhật, mỗi canh giờ một cung. Can của giờ theo Ngũ Thử Độn (giờ Tý cùng Can với ngày), app hiển thị kèm khoảng giờ thực (Tý 23–01 … Hợi 21–23).
+- **Lưu thời (hạn giờ)**: tại cung Lưu nhật, thuận; Tý = cung Lưu nhật, mỗi canh giờ một cung. Can giờ theo Ngũ Thử Độn: Giáp/Kỷ → Giáp Tý; Ất/Canh → Bính Tý; Bính/Tân → Mậu Tý; Đinh/Nhâm → Canh Tý; Mậu/Quý → Nhâm Tý, app hiển thị kèm khoảng giờ thực (Tý 23–01 … Hợi 21–23).
 - Ví dụ kiểm thử: nam 11/11/1996 giờ Tý (âm 1/10/1996) → Đấu quân Mão → tháng 1 âm 2026 ở Dậu (Phu thê).
 
 Khi nhập âm lịch, chọn **Tháng âm nhuận → Có** nếu ngày sinh thuộc tháng nhuận. Ứng dụng kiểm tra ngày và tháng nhuận theo múi giờ đã chọn. Với tháng sinh nhuận, phép an sao theo tháng sử dụng số tháng âm như tháng thường cùng số (không tự áp dụng các trường phái chia tháng nhuận). Trên lịch tháng, ký hiệu ⁿ đánh dấu ngày thuộc tháng nhuận.

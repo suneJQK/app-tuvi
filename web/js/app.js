@@ -154,6 +154,11 @@ function changeView(partial) {
     compute(state.birth, next);
     return true;
   } catch (err) {
+    // Không để ngày/giờ trên form lệch với kết quả đang hiển thị.
+    $("#v-date").value = isoDate(state.view.nam_xem, state.view.thang_xem, state.view.ngay_xem);
+    $("#v-gio").value = state.view.gio_xem != null ? String(state.view.gio_xem) : "";
+    const quick = $("#quick-gio");
+    if (quick) quick.value = state.view.gio_xem != null ? String(state.view.gio_xem) : "";
     toast(err.message, true);
     return false;
   }
@@ -346,12 +351,16 @@ function bindEvents() {
 
   $("#btn-save-bar").addEventListener("click", () => {
     if (!state.birth) return;
-    const list = loadProfiles();
-    const key = JSON.stringify(state.birth);
-    const next = list.filter((p) => JSON.stringify(p.birth) !== key);
-    next.unshift({ label: profileLabel(state.birth), birth: state.birth, savedAt: Date.now() });
-    saveProfiles(next.slice(0, 50));
-    toast("Đã lưu hồ sơ");
+    try {
+      const list = loadProfiles();
+      const key = JSON.stringify(state.birth);
+      const next = list.filter((p) => JSON.stringify(p.birth) !== key);
+      next.unshift({ label: profileLabel(state.birth), birth: state.birth, savedAt: Date.now() });
+      saveProfiles(next);
+      toast("Đã lưu hồ sơ");
+    } catch (err) {
+      toast("Không lưu được hồ sơ. Bộ nhớ thiết bị có thể đã đầy hoặc không khả dụng.", true);
+    }
   });
 
   $("#form-view").addEventListener("submit", (ev) => {
@@ -402,8 +411,9 @@ function bindEvents() {
     const day = ev.target.closest("[data-ngay]");
     if (day && state.birth) {
       const [y, m, d] = day.dataset.ngay.split("-").map(Number);
+      const previousCalendar = state.lich;
       state.lich = { nam: y, thang: m };
-      changeView({ nam_xem: y, thang_xem: m, ngay_xem: d });
+      if (!changeView({ nam_xem: y, thang_xem: m, ngay_xem: d })) state.lich = previousCalendar;
     }
   });
 
@@ -548,12 +558,16 @@ async function boot() {
     ]);
     state.engine = await createEngine({ loadPyodide, indexURL: "pyodide/", bundle, onStatus: status });
     status("Sẵn sàng · engine an sao offline");
-    const last = JSON.parse(localStorage.getItem(KEY_LAST) || "null");
-    if (last?.birth) {
-      fillBirthForm(last.birth);
-      state.lich = { nam: last.view?.nam_xem || t.y, thang: last.view?.thang_xem || t.m };
-      compute(last.birth, { ...last.view, gio_xem: last.view.gio_xem || null });
-      toast("Đã mở lá số gần nhất");
+    try {
+      const last = JSON.parse(localStorage.getItem(KEY_LAST) || "null");
+      if (last?.birth) {
+        fillBirthForm(last.birth);
+        state.lich = { nam: last.view?.nam_xem || t.y, thang: last.view?.thang_xem || t.m };
+        compute(last.birth, { ...last.view, gio_xem: last.view?.gio_xem || null });
+        toast("Đã mở lá số gần nhất");
+      }
+    } catch (err) {
+      toast(`Không mở được lá số đã lưu: ${err.message}`, true);
     }
   } catch (err) {
     console.error(err);

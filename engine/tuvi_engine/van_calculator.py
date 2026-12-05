@@ -87,7 +87,7 @@ def _build_luu_nien_dai_van_10_nam(chart: dict[str, Any], van: dict[str, Any]) -
     if not dv:
         return []
     start_age = int(dv["tuoi_bat_dau"])
-    start_year = int(chart.get("input", {}).get("nam")) + start_age - 1
+    start_year = _legacy._birth_lunar_year(chart) + start_age - 1
     direction = _direction_from_dv(van)
     rows: list[dict[str, Any]] = []
     for idx in range(10):
@@ -118,7 +118,7 @@ def _build_tieu_van_10_nam(chart: dict[str, Any], van: dict[str, Any]) -> list[d
     if not dv or birth_branch is None:
         return []
     start_age = int(dv["tuoi_bat_dau"])
-    start_year = int(chart.get("input", {}).get("nam")) + start_age - 1
+    start_year = _legacy._birth_lunar_year(chart) + start_age - 1
     gender = str(chart.get("input", {}).get("gioi_tinh", "Nam"))
     rows: list[dict[str, Any]] = []
     for idx in range(10):
@@ -156,7 +156,7 @@ def _build_luu_nien_nam_10_nam(chart: dict[str, Any], van: dict[str, Any]) -> li
         return []
 
     start_age = int(dv["tuoi_bat_dau"])
-    start_year = int(chart.get("input", {}).get("nam")) + start_age - 1
+    start_year = _legacy._birth_lunar_year(chart) + start_age - 1
     rows: list[dict[str, Any]] = []
     for idx in range(10):
         age = start_age + idx
