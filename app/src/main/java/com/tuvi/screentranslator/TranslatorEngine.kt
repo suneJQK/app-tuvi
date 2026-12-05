@@ -30,6 +30,8 @@ data class TranslatedBlock(
     val original: String,
     val translated: String,
     val lineCount: Int,
+    /** Chiều cao 1 dòng chữ gốc (px màn hình). */
+    val lineHeight: Float,
 )
 
 /**
@@ -42,6 +44,7 @@ class TranslatorEngine {
     private val translators = HashMap<String, Translator>()
     private val cache = LruCache<String, String>(800)
     private val readyPairs = HashSet<String>()
+    private var lastOfflineNotice = 0L
     private val modelManager = RemoteModelManager.getInstance()
     private val languageId = LanguageIdentification.getClient(
         LanguageIdentificationOptions.Builder().setConfidenceThreshold(0.45f).build()
@@ -54,8 +57,9 @@ class TranslatorEngine {
         frame: CapturedFrame,
         source: SourceLanguage,
         targetCode: String,
+        online: Boolean,
     ): List<TranslatedBlock> =
-        processText(recognize(frame.bitmap, source.script), frame.scale, source, targetCode)
+        processText(recognize(frame.bitmap, source.script), frame.scale, source, targetCode, online)
 
     /** Dịch kết quả OCR đã có sẵn. [scale] = tỉ lệ ảnh OCR so với màn hình thật. */
     suspend fun processText(
@@ -63,41 +67,70 @@ class TranslatorEngine {
         scale: Float,
         source: SourceLanguage,
         targetCode: String,
+        online: Boolean,
     ): List<TranslatedBlock> {
-        val inv = 1f / scale
-        val joiner = if (source.script == Script.LATIN || source.script == Script.DEVANAGARI) " " else ""
+        val segments = SegmentBuilder.build(text, source.script, 1f / scale)
+        if (segments.isEmpty()) return emptyList()
 
-        // Gom các khối chữ hợp lệ
-        val raw = text.textBlocks.mapNotNull { block ->
-            val box = block.boundingBox ?: return@mapNotNull null
-            val content = block.lines.joinToString(joiner) { it.text.trim() }.trim()
-            if (content.none { it.isLetter() }) return@mapNotNull null
-            val rect = Rect(
-                (box.left * inv).toInt(), (box.top * inv).toInt(),
-                (box.right * inv).toInt(), (box.bottom * inv).toInt(),
-            )
-            Triple(rect, content, block.lines.size.coerceAtLeast(1))
-        }.sortedWith(compareBy({ it.first.top / 24 }, { it.first.left }))
-        if (raw.isEmpty()) return emptyList()
+        if (online) {
+            translateOnline(segments, source.code, targetCode)?.let { return it }
+            val now = System.currentTimeMillis()
+            if (now - lastOfflineNotice > 60_000) {
+                lastOfflineNotice = now
+                onStatus?.invoke("Không kết nối được Google Dịch – đang dùng dịch ngoại tuyến")
+            }
+        }
+        return translateOffline(segments, source, targetCode)
+    }
 
+    private suspend fun translateOnline(
+        segments: List<Segment>,
+        src: String?,
+        tgt: String,
+    ): List<TranslatedBlock>? {
+        val keyOf = { t: String -> "on|${src ?: "auto"}|$tgt|$t" }
+        val missing = segments.map { it.text }.distinct().filter { cache.get(keyOf(it)) == null }
+        if (missing.isNotEmpty()) {
+            val translated = OnlineTranslator.translate(missing, src, tgt) ?: return null
+            missing.forEachIndexed { i, t -> cache.put(keyOf(t), translated[i]) }
+            Log.d(TAG, "online: " + missing.zip(translated).take(8).joinToString(" | ") { "${it.first} => ${it.second}" })
+        }
+        return segments.mapNotNull { seg ->
+            val tr = cache.get(keyOf(seg.text)) ?: return@mapNotNull null
+            if (tr.isBlank() || sameText(tr, seg.text)) return@mapNotNull null // đã là ngôn ngữ đích
+            seg.toBlock(tr)
+        }
+    }
+
+    private suspend fun translateOffline(
+        segments: List<Segment>,
+        source: SourceLanguage,
+        targetCode: String,
+    ): List<TranslatedBlock> {
         // Xác định ngôn ngữ nguồn chung của cả màn hình
-        val globalSource: String? = source.code ?: detect(raw.joinToString("\n") { it.second })
-
-        val result = ArrayList<TranslatedBlock>(raw.size)
-        for ((rect, content, lines) in raw) {
+        val globalSource: String? = source.code ?: detect(segments.joinToString("\n") { it.text })
+        val result = ArrayList<TranslatedBlock>(segments.size)
+        for (seg in segments) {
             var src = globalSource
-            // Ở chế độ tự động, khối đủ dài được nhận diện riêng (màn hình có thể lẫn nhiều thứ tiếng)
-            if (source.code == null && content.length >= 18) {
-                detect(content)?.let { src = it }
+            // Ở chế độ tự động, đoạn đủ dài được nhận diện riêng (màn hình có thể lẫn nhiều thứ tiếng)
+            if (source.code == null && seg.text.length >= 18) {
+                detect(seg.text)?.let { src = it }
             }
-            val translated = when {
-                src == null -> continue
-                src == targetCode -> continue // đã là ngôn ngữ đích → bỏ qua
-                else -> translate(content, src!!, targetCode) ?: continue
-            }
-            result += TranslatedBlock(rect, content, translated, lines)
+            val s = src ?: continue
+            if (s == targetCode) continue
+            val translated = translate(seg.text, s, targetCode) ?: continue
+            if (sameText(translated, seg.text)) continue
+            result += seg.toBlock(translated)
         }
         return result
+    }
+
+    private fun Segment.toBlock(translated: String) =
+        TranslatedBlock(rect, text, translated, lineCount, lineHeight)
+
+    private fun sameText(a: String, b: String): Boolean {
+        val norm = { x: String -> x.lowercase().filter { it.isLetterOrDigit() } }
+        return norm(a) == norm(b)
     }
 
     suspend fun recognize(bitmap: Bitmap, script: Script): Text =

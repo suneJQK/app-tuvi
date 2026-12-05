@@ -202,7 +202,7 @@ class ScreenTranslateService : Service(), OverlayController.Listener {
                     return@launch
                 }
                 val blocks = try {
-                    engine?.process(frame, Languages.source(prefs.sourceCode), prefs.targetCode).orEmpty()
+                    engine?.process(frame, Languages.source(prefs.sourceCode), prefs.targetCode, prefs.onlineTranslate).orEmpty()
                 } finally {
                     frame.bitmap.recycle()
                 }
@@ -234,7 +234,7 @@ class ScreenTranslateService : Service(), OverlayController.Listener {
                 if (!force && signature == lastSignature) return
                 lastSignature = signature
                 ov.setBusy(true)
-                val blocks = eng.processText(text, frame.scale, src, prefs.targetCode)
+                val blocks = eng.processText(text, frame.scale, src, prefs.targetCode, prefs.onlineTranslate)
                 ov.setSubtitle(blocks, prefs.showOriginal)
                 ov.setSubtitleStatus(languageLabel())
             } finally {

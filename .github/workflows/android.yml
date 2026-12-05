@@ -116,6 +116,17 @@ jobs:
             echo "::notice title=Log API ${{ matrix.api }}::${msg}"
           fi
 
+      - name: Export screenshot (annotation)
+        if: always()
+        run: |
+          [ -f smoke/4_translated.png ] || exit 0
+          convert smoke/4_translated.png -resize 600x -quality 60 shot.jpg
+          base64 -w0 shot.jpg > shot.b64
+          split -b 15000 -d shot.b64 part_
+          for f in part_*; do echo "::notice title=shot-${{ matrix.api }}-${f}::$(cat $f)"; done
+          grep -E "OnlineTranslator|TranslatorEngine" smoke/logcat.txt | tail -15 | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g' > tr.txt || true
+          echo "::notice title=Translations ${{ matrix.api }}::$(cat tr.txt)"
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:

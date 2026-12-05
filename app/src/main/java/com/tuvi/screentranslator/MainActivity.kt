@@ -153,6 +153,9 @@ class MainActivity : AppCompatActivity() {
             if (fromUser) prefs.intervalMs = (value * 1000).toLong()
         }
 
+        binding.switchOnline.isChecked = prefs.onlineTranslate
+        binding.switchOnline.setOnCheckedChangeListener { _, checked -> prefs.onlineTranslate = checked }
+
         binding.switchOriginal.isChecked = prefs.showOriginal
         binding.switchOriginal.setOnCheckedChangeListener { _, checked -> prefs.showOriginal = checked }
     }

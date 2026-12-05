@@ -51,9 +51,9 @@ tap_text "^(Start|Start now|Bắt đầu|Bắt đầu ngay)$|android:id/button1"
 sleep 6
 adb exec-out screencap -p > $OUT/3_after_start.png
 
-echo "== tap bubble"
-adb shell input keyevent KEYCODE_HOME
-sleep 3
+echo "== open Settings app and tap bubble"
+adb shell am start -a android.settings.SETTINGS
+sleep 5
 # Bong bóng nằm ở x=8dp, y=1/3 chiều cao màn hình, kích thước 56dp
 SIZE=$(adb shell wm size | grep -oE "[0-9]+x[0-9]+" | tail -1)
 DENS=$(adb shell wm density | grep -oE "[0-9]+" | tail -1)

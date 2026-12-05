@@ -69,6 +69,19 @@
                     android:layout_width="match_parent"
                     android:layout_height="48dp" />
 
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/switchOnline"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="Dịch online bằng Google Dịch (chính xác, dễ hiểu hơn)" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Chữ trên màn hình sẽ được gửi tới Google Dịch. Khi mất mạng hoặc tắt mục này, app dùng bộ dịch ngoại tuyến trên máy (kém chính xác hơn)."
+                    android:textAppearance="?attr/textAppearanceBodySmall" />
+
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnDownload"
                     style="?attr/materialButtonOutlinedStyle"
@@ -214,7 +227,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="20dp"
-            android:text="Cách dùng:\n1. Bấm “Bắt đầu”, chọn “Toàn bộ màn hình” khi Android hỏi quyền ghi / truyền (cast) màn hình.\n2. Mở ứng dụng, game hoặc trang bạn muốn dịch.\n3. Chạm bong bóng nổi để dịch. Chạm vào bản dịch để đóng.\n4. Kéo bong bóng để di chuyển · nhấn giữ bong bóng để mở lại màn hình cài đặt.\n5. Dừng bằng nút “Dừng” trên thông báo hoặc trong ứng dụng.\n\nLần đầu dùng một ngôn ngữ, ứng dụng cần Internet để tải gói ngôn ngữ (~30MB). Sau đó dịch hoàn toàn ngoại tuyến."
+            android:text="Cách dùng:\n1. Bấm “Bắt đầu”, chọn “Toàn bộ màn hình” khi Android hỏi quyền ghi / truyền (cast) màn hình.\n2. Mở ứng dụng, game hoặc trang bạn muốn dịch.\n3. Chạm bong bóng nổi để dịch. Chạm vào một bản dịch để xem đầy đủ kèm câu gốc, chạm chỗ trống để đóng.\n4. Kéo bong bóng để di chuyển · nhấn giữ bong bóng để mở lại màn hình cài đặt.\n5. Dừng bằng nút “Dừng” trên thông báo hoặc trong ứng dụng.\n\nKhi bật “Dịch online”, bản dịch chính xác hơn nhiều. Chế độ ngoại tuyến cần tải gói ngôn ngữ (~30MB) lần đầu."
             android:textAppearance="?attr/textAppearanceBodySmall" />
     </LinearLayout>
 </ScrollView>

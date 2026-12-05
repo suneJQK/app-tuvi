@@ -37,7 +37,13 @@ class Prefs(context: Context) {
         get() = sp.getBoolean(KEY_SHOW_ORIGINAL, false)
         set(v) = sp.edit().putBoolean(KEY_SHOW_ORIGINAL, v).apply()
 
+    /** Dịch online qua Google Dịch (chính xác hơn), tự quay về dịch ngoại tuyến khi mất mạng. */
+    var onlineTranslate: Boolean
+        get() = sp.getBoolean(KEY_ONLINE, true)
+        set(v) = sp.edit().putBoolean(KEY_ONLINE, v).apply()
+
     companion object {
+        const val KEY_ONLINE = "online"
         const val KEY_SOURCE = "source"
         const val KEY_TARGET = "target"
         const val KEY_MODE = "mode"
