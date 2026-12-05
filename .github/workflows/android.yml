@@ -21,7 +21,13 @@ jobs:
       - name: Build debug APK
         run: |
           set -o pipefail
-          ./gradlew --no-daemon assembleDebug 2>&1 | tee build.log
+          # Thử lại khi kho Maven tạm thời từ chối (429 / lỗi mạng)
+          for i in 1 2 3; do
+            if ./gradlew --no-daemon assembleDebug 2>&1 | tee build.log; then exit 0; fi
+            grep -qE "status code 429|Could not resolve|Connection reset|timed out" build.log || exit 1
+            echo "Network problem, retrying in 45s ($i/3)…"; sleep 45
+          done
+          exit 1
 
       - name: Report build errors
         if: failure()
