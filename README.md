@@ -10,9 +10,11 @@ mạng xã hội, ứng dụng nước ngoài…) bằng chức năng **ghi màn
 |---|---|
 | 🎥 Thu màn hình | Dùng `MediaProjection` → `VirtualDisplay` → `ImageReader` (cùng cơ chế với ghi/cast màn hình) |
 | 🔤 OCR trên máy | ML Kit Text Recognition v2: chữ Latin, Trung, Nhật, Hàn, Devanagari (Hindi) |
-| 🌐 Dịch ngoại tuyến | ML Kit Translate + tự nhận diện ngôn ngữ (Language ID) |
+| 🌐 Dịch online | Google Dịch (mặc định) – chính xác, hiểu ngữ cảnh; tự chuyển sang dịch ngoại tuyến khi mất mạng |
+| 📴 Dịch ngoại tuyến | ML Kit Translate + tự nhận diện ngôn ngữ (Language ID) |
+| 🧩 Tách đoạn thông minh | Gom các dòng của cùng một câu, tách riêng mục menu / nút bấm để bản dịch không bị ghép sai nghĩa |
 | 🫧 Bong bóng nổi | Kéo thả, chạm để dịch, nhấn giữ để mở cài đặt |
-| 🪟 Chế độ **Lớp phủ** | Chạm bong bóng → bản dịch được vẽ đè lên đúng vị trí chữ gốc. Chạm để đóng |
+| 🪟 Chế độ **Lớp phủ** | Chạm bong bóng → bản dịch đè lên đúng vị trí chữ gốc, không chồng lấn nhau, cỡ chữ đồng đều. Chạm 1 bản dịch để xem đầy đủ kèm câu gốc, chạm chỗ trống để đóng |
 | 💬 Chế độ **Phụ đề trực tiếp** | Tự quét màn hình liên tục (0.5–5 giây/lần), chỉ dịch lại khi nội dung thay đổi, hiện bản dịch trong khung nổi kéo được (tạm dừng / dịch lại / tắt) |
 | 🔄 Xoay màn hình | Tự đổi kích thước vùng chụp khi xoay ngang/dọc |
 
@@ -51,7 +53,9 @@ app/src/main/java/com/tuvi/screentranslator/
 ├── MainActivity.kt            # Màn hình cài đặt, xin quyền overlay + MediaProjection
 ├── ScreenTranslateService.kt  # Foreground service (type mediaProjection), điều phối chụp → OCR → dịch → hiển thị
 ├── ScreenCapturer.kt          # VirtualDisplay + ImageReader, chuyển khung hình thành Bitmap
-├── TranslatorEngine.kt        # ML Kit OCR + nhận diện ngôn ngữ + dịch, có cache
+├── TranslatorEngine.kt        # OCR + nhận diện ngôn ngữ + dịch (online/ngoại tuyến), có cache
+├── SegmentBuilder.kt          # Tách kết quả OCR thành câu / đoạn có nghĩa
+├── OnlineTranslator.kt        # Dịch online qua Google Dịch
 ├── OverlayController.kt       # Bong bóng nổi, lớp phủ bản dịch, khung phụ đề
 ├── TranslationOverlayView.kt  # View vẽ bản dịch đè lên vị trí chữ gốc (tự co giãn cỡ chữ)
 ├── Languages.kt               # Danh sách ngôn ngữ nguồn/đích
@@ -63,5 +67,6 @@ app/src/main/java/com/tuvi/screentranslator/
 - Android 7.0 (API 24) trở lên. Đã xử lý các yêu cầu mới của Android 10–14
   (foreground service loại `mediaProjection`, đăng ký callback trước khi tạo VirtualDisplay,
   bắt buộc chọn ghi toàn màn hình trên Android 14+).
+- Android tự ẩn bong bóng nổi khi đang mở app **Cài đặt** và một số màn hình hệ thống (tính năng bảo mật).
 - Ứng dụng có cửa sổ được đánh dấu bảo mật (`FLAG_SECURE`, ví dụ app ngân hàng, Netflix) sẽ hiện màu đen
   khi ghi màn hình nên không dịch được – đây là giới hạn của Android.
