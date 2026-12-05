@@ -164,14 +164,10 @@ def _safe(getter: Any) -> str | None:
         return None
 
 
-def _lunar_to_solar(ld: int, lm: int, ly: int, tz: float) -> tuple[int, int, int]:
+def _lunar_to_solar(ld: int, lm: int, ly: int, tz: float, leap: bool = False) -> tuple[int, int, int]:
     """Âm lịch -> dương lịch (ngày, tháng, năm) bằng lịch của engine."""
-    from tuvi_engine._engine.Lich_HND import L2S
-
-    d, m, y = L2S(int(ld), int(lm), int(ly), 0, tZ=float(tz))[:3]
-    if not (1 <= int(d) <= 31 and 1 <= int(m) <= 12):
-        raise ValueError(f"Âm lịch {ld}/{lm}/{ly} không đổi được sang dương lịch")
-    return int(d), int(m), int(y)
+    from tuvi_engine.engine.date_handler import lunar_to_solar
+    return lunar_to_solar(ld, lm, ly, tz, leap)
 
 
 def dau_quan_nam_sinh(lunar_year: int, lunar_month: int, gio_idx: int) -> int:
@@ -195,7 +191,7 @@ def _lunar_month_length(view: date, tz: float, ld: int, lm: int, ly: int) -> int
     for _ in range(31):
         cur = start + timedelta(days=count)
         l_d, l_m, l_y = solar_to_lunar(cur.day, cur.month, cur.year, tz)
-        if (l_m, l_y) != (lm, ly):
+        if (l_m, l_y) != (lm, ly) or l_d != count + 1:
             break
         count += 1
     return count
@@ -234,7 +230,8 @@ def luu_han_theo_quy_tac(
     gio_idx = birth["gio_idx"]
     dq_sinh = dau_quan_nam_sinh(b_ly, b_lm, gio_idx)
 
-    ld, lm, ly = solar_to_lunar(view.day, view.month, view.year, tz)
+    from tuvi_engine._engine.Lich_HND import S2L
+    ld, lm, ly, view_leap = S2L(view.day, view.month, view.year, tz)
     dq = dau_quan_nam(dq_sinh, b_ly, ly)
     month_start = (dq + lm - 1) % 12           # cung của mồng 1 tháng xem
     day_idx = (month_start + ld - 1) % 12      # cung của ngày xem
@@ -258,12 +255,12 @@ def luu_han_theo_quy_tac(
 
     chosen_thang = {"thang_am": lm, **ten((dq + lm - 1) % 12)}
     nguyet = {
-        "nam_am": ly, "thang_am": lm, "cung_ten": chosen_thang["cung_ten"],
+        "nam_am": ly, "thang_am": lm, "thang_nhuan": bool(view_leap), "cung_ten": chosen_thang["cung_ten"],
         "dia_chi": chosen_thang["dia_chi"], "bang": bang_thang,
-        "phuong_phap": "Đấu quân năm xem thuận bàn; tháng Giêng tại Đấu quân, mỗi tháng một cung.",
+        "phuong_phap": "Đấu quân năm xem thuận bàn; tháng Giêng tại Đấu quân, mỗi tháng một cung. Tháng nhuận cùng cung với tháng thường cùng số.",
     }
     nhat = {
-        "ngay_am": ld, "thang_am": lm, "duong": view.isoformat(),
+        "ngay_am": ld, "thang_am": lm, "thang_nhuan": bool(view_leap), "duong": view.isoformat(),
         "can_chi": can_chi_ngay(view, tz),
         "cung_ten": ten(day_idx)["cung_ten"], "dia_chi": ten(day_idx)["dia_chi"],
         "bang": bang_ngay, "so_ngay_trong_thang": n_days,
@@ -747,6 +744,7 @@ def han_hien_tai(chart: dict[str, Any]) -> dict[str, Any]:
 def month_grid(year: int, month: int, tz: float) -> dict[str, Any]:
     """Lịch của một tháng dương lịch: 42 ô tuần, kèm ngày âm, Can Chi ngày, ngày trong tuần."""
     from calendar import Calendar, monthrange
+    from tuvi_engine._engine.Lich_HND import S2L
 
     weeks: list[list[dict[str, Any] | None]] = []
     for week in Calendar(firstweekday=0).monthdatescalendar(int(year), int(month)):
@@ -755,14 +753,14 @@ def month_grid(year: int, month: int, tz: float) -> dict[str, Any]:
             if day.month != int(month):
                 row.append(None)
                 continue
-            ld, lm, ly = solar_to_lunar(day.day, day.month, day.year, tz)
+            ld, lm, ly, leap = S2L(day.day, day.month, day.year, tz)
             can_ngay = int(canChiNgay(day.day, day.month, day.year, True, tz)[0])
             del can_ngay
             row.append({
                 "duong": day.isoformat(),
                 "ngay": day.day,
                 "thu": (day.weekday() + 1) % 7,          # 0 = Chủ nhật
-                "am": ld, "thang_am": lm, "nam_am": ly,
+                "am": ld, "thang_am": lm, "nam_am": ly, "thang_nhuan": bool(leap),
                 "can_chi": can_chi_ngay(day, tz),
                 "le": ld == 1 or ld == 15,
                 "tiet": ld == 1,
@@ -851,8 +849,9 @@ def tinh_la_so(payload: str) -> str:
         ngay, thang, nam = int(p["ngay"]), int(p["thang"]), int(p["nam"])
         duong = bool(p.get("duong_lich", True))
         tz = float(p.get("time_zone", 7.0))
+        leap = bool(p.get("thang_nhuan", False)) if not duong else False
         try:
-            raw = lap_la_so(ngay, thang, nam, p["gio_sinh"], p["gioi_tinh"], str(p.get("ten") or ""), duong, tz)
+            raw = lap_la_so(ngay, thang, nam, p["gio_sinh"], p["gioi_tinh"], str(p.get("ten") or ""), duong, tz, leap)
         except ValueError as exc:
             raise EngineError(str(exc)) from exc
         if len(raw.get("12_cung") or {}) != 12:
@@ -886,9 +885,11 @@ def tinh_la_so(payload: str) -> str:
             except Exception:      # lịch chỉ để tham khảo, không được làm hỏng lá số
                 lich_thang = None
 
-        norm = normalize_birth_input(ngay, thang, nam, p["gio_sinh"], p["gioi_tinh"], "", duong, tz)
+        norm = normalize_birth_input(ngay, thang, nam, p["gio_sinh"], p["gioi_tinh"], "", duong, tz, leap)
         birth_lunar = solar_to_lunar(ngay, thang, nam, tz) if duong else (ngay, thang, nam)
-        birth_solar_date = (ngay, thang, nam) if duong else _lunar_to_solar(ngay, thang, nam, tz)
+        birth_solar_date = (ngay, thang, nam) if duong else _lunar_to_solar(ngay, thang, nam, tz, leap)
+        from tuvi_engine._engine.Lich_HND import S2L
+        birth_leap = bool(S2L(*birth_solar_date, tz)[3])
         han_moi: dict[str, Any] = {}
         if thang_xem and ngay_xem:
             han_moi = luu_han_theo_quy_tac(
@@ -971,8 +972,9 @@ def tinh_la_so(payload: str) -> str:
                     (chart.get("thien_ban") or {}).get("can_thang"),
                     (chart.get("thien_ban") or {}).get("chi_thang")) if x),
                 "am_duong_nam_sinh": am_duong_nam_sinh(chart.get("thien_ban", {}).get("can_nam"), chart.get("thien_ban", {}).get("nam_nu")),
-                "am_lich": {"ngay": birth_lunar[0], "thang": birth_lunar[1], "nam": birth_lunar[2]},
-                "am_lich_text": f"{birth_lunar[0]}/{birth_lunar[1]}/{birth_lunar[2]}",
+                "am_lich": {"ngay": birth_lunar[0], "thang": birth_lunar[1], "nam": birth_lunar[2], "nhuan": birth_leap},
+                "duong_lich_ngay": {"ngay": birth_solar_date[0], "thang": birth_solar_date[1], "nam": birth_solar_date[2]},
+                "am_lich_text": f"{birth_lunar[0]}/{birth_lunar[1]}/{birth_lunar[2]}" + (" nhuận" if birth_leap else ""),
                 "gio_sinh": BRANCH_ORDER[norm.hour - 1] if 1 <= norm.hour <= 12 else None,
                 "can_chi_ngay_sinh": _safe(lambda: can_chi_ngay(birth_solar_date, tz)),
             },

@@ -194,17 +194,17 @@ export function renderSummaryCenter(result) {
   const v = result.chart.viewing || {};
   const h = result.han || {};
   const am = b.am_lich || {};
-  const sun = b.duong_lich ? { d: b.ngay, m: b.thang } : { d: am.ngay, m: am.thang };
+  const sun = b.duong_lich ? { d: b.ngay, m: b.thang } : { d: b.duong_lich_ngay?.ngay, m: b.duong_lich_ngay?.thang };
   const lunar = { d: am.ngay, m: am.thang };
   const row = (k, v2) => `<tr><th>${esc(k)}</th><td>${esc(v2 || "—")}</td></tr>`;
   const gioText = `${b.gio_sinh || "—"}${b.gio_sinh_khoang ? ` (${b.gio_sinh_khoang})` : ""}`;
-  const namXem = `${v.year || ""}${h.luu_nhat?.can_chi ? ` · ${v.day}/${v.month} ÂL` : ""}`;
+  const namXem = `${v.year || ""}${h.luu_nhat?.ngay_am ? ` · ${h.luu_nhat.ngay_am}/${h.luu_nhat.thang_am}${h.luu_nhat.thang_nhuan ? " nhuận" : ""} ÂL` : ""}`;
   return `<div class="center center-info">
       <div class="ci-title">Lá số Tử Vi</div>
       <table class="ci-table">
         <tr><th>Họ tên</th><td>${esc(s.ten && s.ten !== "—" ? s.ten : "—")}</td></tr>
         <tr><th>Năm</th><td>${esc(b.nam || "")} <span class="ci-sub">${esc(s.can_chi_nam)}</span></td></tr>
-        <tr><th>Tháng</th><td>${esc(String(sun.m || ""))}${lunar.m ? ` (${esc(lunar.m)})` : ""} <span class="ci-sub">${esc(b.can_chi_thang || "")}</span></td></tr>
+        <tr><th>Tháng</th><td>${esc(String(sun.m || ""))}${lunar.m ? ` (${esc(lunar.m)}${am.nhuan ? " nhuận" : ""})` : ""} <span class="ci-sub">${esc(b.can_chi_thang || "")}</span></td></tr>
         <tr><th>Ngày</th><td>${esc(String(sun.d || ""))}${lunar.d ? ` (${esc(lunar.d)})` : ""} <span class="ci-sub">${esc(b.can_chi_ngay || "")}</span></td></tr>
         <tr><th>Giờ</th><td>${esc(gioText)}</td></tr>
         <tr><th>Năm xem</th><td>${esc(namXem)}${v.year ? `, ${esc(result.van?.tuoi ?? "")} tuổi` : ""}</td></tr>
@@ -315,7 +315,7 @@ export function renderHanCards(result) {
   const hasLunar = !!ln;
   return `
     <h2>Hạn tại thời điểm xem</h2>
-    <div class="small muted" style="margin-bottom:8px">Dương lịch ${esc(view.day ?? "—")}/${esc(view.month ?? "—")}/${esc(year)} · tuổi ${esc(v.tuoi ?? "—")}${hasLunar ? ` · âm lịch ${esc(lh.ngay_am)}/${esc(ln.thang_am)}/${esc(ln.nam_am)}` : ""}${lh?.can_chi ? ` · ${esc(lh.can_chi)}` : ""}</div>
+    <div class="small muted" style="margin-bottom:8px">Dương lịch ${esc(view.day ?? "—")}/${esc(view.month ?? "—")}/${esc(year)} · tuổi ${esc(v.tuoi ?? "—")}${hasLunar ? ` · âm lịch ${esc(lh.ngay_am)}/${esc(ln.thang_am)}/${esc(ln.nam_am)}${ln.thang_nhuan ? " nhuận" : ""}` : ""}${lh?.can_chi ? ` · ${esc(lh.can_chi)}` : ""}</div>
     <div class="han-cards">
       ${card("Đại vận", dv ? (dv.cung || palaceNameBySo(result, dv.cung_so)) : "—", dv ? `${dv.tuoi_bat_dau}–${dv.tuoi_ket_thuc} tuổi · ${v.huong_vong_van || ""}` : "")}
       ${card("Lưu niên Đại vận", row.luu_nien_dai_van?.cung, "Theo Đại vận hiện tại")}
@@ -386,9 +386,9 @@ export function renderLichThang(result) {
     if (!d) return `<div class="cal-cell blank"></div>`;
     const cur = d.ngay === sel && lich.thang === selMonth && lich.nam === (result.chart.viewing?.year || lich.nam);
     const classes = ["cal-cell", d.thu === 0 ? "sun" : "", d.tiet ? "tiet" : "", cur ? "cur" : ""].filter(Boolean).join(" ");
-    const label = `${pad(d.ngay)}/${pad(lich.thang)}/${lich.nam} · âm ${d.am}/${d.thang_am} · ${d.can_chi}`;
+    const label = `${pad(d.ngay)}/${pad(lich.thang)}/${lich.nam} · âm ${d.am}/${d.thang_am}${d.thang_nhuan ? " nhuận" : ""} · ${d.can_chi}`;
     return `<button type="button" class="${classes}" data-ngay="${esc(d.duong)}" title="${esc(label)}">
-        <b>${d.ngay}</b><span>${d.am}</span>
+        <b>${d.ngay}</b><span>${d.am}${d.thang_nhuan ? "ⁿ" : ""}</span>
       </button>`;
   }).join("")).join("");
   return `<div class="card lich-card">
@@ -400,7 +400,7 @@ export function renderLichThang(result) {
       </div>
       <div class="cal-head">${head}</div>
       <div class="cal-grid">${cells}</div>
-      <p class="hint">Số lớn: ngày dương · số nhỏ: ngày âm · chạm để xem hạn ngày đó.</p>
+      <p class="hint">Số lớn: ngày dương · số nhỏ: ngày âm (ⁿ: tháng nhuận) · chạm để xem hạn ngày đó.</p>
     </div>`;
 }
 
@@ -417,7 +417,7 @@ export function renderLuuBang(result) {
     `<tr class="${r.gio_so === lt.gio_so ? "current" : ""}"><td>${esc(r.gio_label || r.gio)}</td><td>${esc(GIO_LABEL[r.gio_so - 1])}</td><td>${esc(r.cung_ten)}</td></tr>`).join(""));
   return `<div class="card table-card"><h2>Lưu nguyệt · 12 tháng âm ${esc(ln.nam_am)}</h2>${thang}
       <p class="hint">${esc(ln.phuong_phap)}</p></div>
-    <div class="card table-card"><h2>Lưu nhật · ${esc(lh.so_ngay_trong_thang)} ngày tháng ${esc(lh.thang_am)}</h2>${ngay}
+    <div class="card table-card"><h2>Lưu nhật · ${esc(lh.so_ngay_trong_thang)} ngày tháng ${esc(lh.thang_am)}${lh.thang_nhuan ? " nhuận" : ""}</h2>${ngay}
       <p class="hint">${esc(lh.phuong_phap)}</p></div>
     <div class="card table-card"><h2>Lưu thời · hạn giờ ngày ${esc(lh.can_chi || viewDateText(result))}</h2>${gio}
       <p class="hint">${esc(lt.phuong_phap)}</p></div>`;

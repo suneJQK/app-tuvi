@@ -174,3 +174,49 @@ test("nút Lá số mới mở form trống", async () => {
   assert.ok(!$("#form-birth").classList.contains("hidden"));
   assert.equal($("#f-ten").value, "");
 });
+
+test("menu tạo lá số mới và lựa chọn tháng nhuận", async () => {
+  click($('.fn[data-view="new"]'));
+  assert.equal($("#f-ten").value, "");
+  assert.ok($("#f-nhuan-label").classList.contains("hidden"));
+  $("#f-lich").value = "am";
+  $("#f-lich").dispatchEvent(new win.Event("change", { bubbles: true }));
+  assert.ok(!$("#f-nhuan-label").classList.contains("hidden"));
+  $("#f-nhuan").value = "1";
+  $("#f-ngay").value = 1; $("#f-thang").value = 2; $("#f-nam").value = 2023;
+  submit($("#form-birth"));
+  assert.match($("#birth-text").textContent, /nhuận/);
+  assert.equal(JSON.parse(win.localStorage.getItem("tuvi.last.v1")).birth.thang_nhuan, true);
+});
+
+test("không báo thành công nếu tính hạn thất bại", () => {
+  click($('.fn[data-view="view-van"]'));
+  $("#v-date").value = "9999-12-31";
+  submit($("#form-view"));
+  assert.ok($("#toast").classList.contains("error"));
+  assert.doesNotMatch($("#toast").textContent, /Đã tính hạn/);
+});
+
+test("mở lại app giữ ngày xem, giờ xem và tháng nhuận đã lưu", async () => {
+  const last = JSON.parse(win.localStorage.getItem("tuvi.last.v1"));
+  last.view = { nam_xem: 2023, thang_xem: 3, ngay_xem: 22, gio_xem: 5 };
+  const html = indexHTML.replace(/<script[\s\S]*?<\/script>/g, "");
+  const dom = new JSDOM(html, { url: "http://localhost/", pretendToBeVisual: true, runScripts: "outside-only" });
+  win = dom.window;
+  globalThis.window = win;
+  globalThis.document = win.document;
+  Object.defineProperty(globalThis, "localStorage", { value: win.localStorage, configurable: true });
+  globalThis.HTMLElement = win.HTMLElement;
+  win.scrollTo = () => {};
+  win.localStorage.setItem("tuvi.last.v1", JSON.stringify(last));
+  win.loadPyodide = () => loadPyodide({ indexURL: join(root, "node_modules", "pyodide") + "/" });
+  const fetchStub = async () => ({ ok: true, json: async () => readBundle() });
+  win.fetch = fetchStub;
+  globalThis.fetch = fetchStub;
+  await import(join(root, "web", "js", "app.js") + "?reload=" + Date.now());
+  await waitFor(() => $("#board .cell"));
+  assert.equal($("#v-date").value, "2023-03-22");
+  assert.equal($("#v-gio").value, "5");
+  assert.equal($("#f-nhuan").value, "1");
+  assert.match($("#birth-text").textContent, /nhuận/);
+});

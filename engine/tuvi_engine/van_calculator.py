@@ -209,9 +209,9 @@ def calculate_van_layers(
     van["luu_nien_nam_10_nam"] = ln10
     van["luu_nien_tieu_van_10_nam"] = ln10
     van["van_10_nam"] = {
-        "dai_van_cung_so": (van.get("dai_van") or {}).get("dang_xet", {}).get("cung_so"),
-        "dai_van_tuoi_bat_dau": (van.get("dai_van") or {}).get("dang_xet", {}).get("tuoi_bat_dau"),
-        "dai_van_tuoi_ket_thuc": (van.get("dai_van") or {}).get("dang_xet", {}).get("tuoi_ket_thuc"),
+        "dai_van_cung_so": ((van.get("dai_van") or {}).get("dang_xet") or {}).get("cung_so"),
+        "dai_van_tuoi_bat_dau": ((van.get("dai_van") or {}).get("dang_xet") or {}).get("tuoi_bat_dau"),
+        "dai_van_tuoi_ket_thuc": ((van.get("dai_van") or {}).get("dang_xet") or {}).get("tuoi_ket_thuc"),
         "huong_vong_van": "thuận" if direction == 1 else "nghịch",
         "luu_nien_dai_van": dv10,
         "tieu_van": tv10,

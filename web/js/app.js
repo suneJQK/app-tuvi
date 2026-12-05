@@ -65,6 +65,7 @@ function readBirthForm() {
     gio_sinh: $("#f-gio").value,
     gioi_tinh: $("#f-gioi").value,
     duong_lich: $("#f-lich").value === "duong",
+    thang_nhuan: $("#f-lich").value === "am" && $("#f-nhuan").value === "1",
     time_zone: tz,
   };
 }
@@ -77,7 +78,13 @@ function fillBirthForm(b) {
   $("#f-gio").value = b.gio_sinh;
   $("#f-gioi").value = b.gioi_tinh;
   $("#f-lich").value = b.duong_lich ? "duong" : "am";
+  $("#f-nhuan").value = b.thang_nhuan ? "1" : "0";
+  updateLunarField();
   $("#f-tz").value = b.time_zone;
+}
+
+function updateLunarField() {
+  $("#f-nhuan-label").classList.toggle("hidden", $("#f-lich").value !== "am");
 }
 
 /** Đưa các ô nhập về giá trị trống để lập lá số mới. */
@@ -90,6 +97,8 @@ function blankBirthForm() {
   $("#f-gio").value = "Tý";
   $("#f-gioi").value = "Nam";
   $("#f-lich").value = "duong";
+  $("#f-nhuan").value = "0";
+  updateLunarField();
   $("#f-tz").value = 7;
 }
 
@@ -143,8 +152,10 @@ function changeView(partial) {
   const next = { ...state.view, ...partial };
   try {
     compute(state.birth, next);
+    return true;
   } catch (err) {
     toast(err.message, true);
+    return false;
   }
 }
 
@@ -274,7 +285,7 @@ function loadProfiles() {
 function saveProfiles(list) { localStorage.setItem(KEY_PROFILES, JSON.stringify(list)); }
 
 function profileLabel(b) {
-  return `${b.ten || "Không tên"} · ${pad(b.ngay)}/${pad(b.thang)}/${b.nam} · ${b.duong_lich ? "DL" : "AL"}`;
+  return `${b.ten || "Không tên"} · ${pad(b.ngay)}/${pad(b.thang)}/${b.nam} · ${b.duong_lich ? "DL" : `AL${b.thang_nhuan ? " nhuận" : ""}`}`;
 }
 
 function renderProfilesView() {
@@ -297,7 +308,8 @@ function bindEvents() {
   $("#menu").addEventListener("click", (ev) => { if (ev.target.id === "menu") setMenu(false); });
   document.querySelectorAll(".fn").forEach((btn) => btn.addEventListener("click", () => {
     setMenu(false);
-    navigate(btn.dataset.view);
+    if (btn.dataset.view === "new") newChart();
+    else navigate(btn.dataset.view);
   }));
 
   // Nút chức năng "Lá số mới" (thanh trên và thanh tóm tắt): xóa form và mở form trống.
@@ -312,6 +324,7 @@ function bindEvents() {
   $("#btn-new").addEventListener("click", newChart);
   $("#btn-new-bar").addEventListener("click", newChart);
 
+  $("#f-lich").addEventListener("change", updateLunarField);
   $("#btn-edit").addEventListener("click", () => showForm(true));
   $("#btn-form-close").addEventListener("click", () => showForm(false));
 
@@ -347,9 +360,13 @@ function bindEvents() {
       const [y, m, d] = $("#v-date").value.split("-").map(Number);
       if (!y || !m || !d) throw new Error("Ngày xem không hợp lệ");
       const gio = $("#v-gio").value ? Number($("#v-gio").value) : null;
+      const previousCalendar = state.lich;
       state.lich = { nam: y, thang: m };
-      changeView({ nam_xem: y, thang_xem: m, ngay_xem: d, gio_xem: gio });
-      toast("Đã tính hạn theo ngày xem");
+      if (changeView({ nam_xem: y, thang_xem: m, ngay_xem: d, gio_xem: gio })) {
+        toast("Đã tính hạn theo ngày xem");
+      } else {
+        state.lich = previousCalendar;
+      }
     } catch (err) {
       toast(err.message, true);
     }
@@ -393,15 +410,13 @@ function bindEvents() {
   $("#han-gio").addEventListener("change", (ev) => {
     if (ev.target.id !== "quick-gio" || !state.birth || !state.engine) return;
     const value = ev.target.value ? Number(ev.target.value) : null;
-    changeView({ gio_xem: value });
-    if (value) toast(`Xem hạn giờ ${CHI[value - 1]}`);
+    if (changeView({ gio_xem: value }) && value) toast(`Xem hạn giờ ${CHI[value - 1]}`);
   });
 
   $("#han-gio").addEventListener("click", (ev) => {
     const btn = ev.target.closest("[data-gio]");
     if (!btn || !state.birth || !state.engine) return;
-    changeView({ gio_xem: Number(btn.dataset.gio) });
-    toast(`Xem hạn giờ ${CHI[Number(btn.dataset.gio) - 1]}`);
+    if (changeView({ gio_xem: Number(btn.dataset.gio) })) toast(`Xem hạn giờ ${CHI[Number(btn.dataset.gio) - 1]}`);
   });
 
   // ----- Cách cục: lọc theo nhóm
@@ -546,7 +561,7 @@ async function boot() {
     $("#engine-status").classList.add("error");
     toast(`Không khởi động được engine: ${err.message}`, true);
   }
-  $("#v-date").value = isoDate(t.y, t.m, t.d);
+  if (!state.result) $("#v-date").value = isoDate(t.y, t.m, t.d);
 }
 
 function waitForPyodide() {

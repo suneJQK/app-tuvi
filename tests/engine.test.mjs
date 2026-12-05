@@ -256,3 +256,43 @@ test("trên từng cung hiển thị tháng âm (Lưu nguyệt), ngày âm (Lưu
   assert.equal((html.match(/class="luu-line"/g) || []).length, 12);
   assert.ok(html.includes("c-name") && html.includes("c-canchi"));
 });
+
+test("ngày âm hợp lệ, ngày âm sai và tháng nhuận được phân biệt", () => {
+  const base = { ...BIRTH, duong_lich: false, nam: 2023, thang: 2, nam_xem: 2026, thang_xem: 2, ngay_xem: 17 };
+  const last = engine.tinhLaSo({ ...base, ngay: 30 });
+  assert.deepEqual(last.birth.duong_lich_ngay, { ngay: 21, thang: 3, nam: 2023 });
+  assert.throws(() => engine.tinhLaSo({ ...base, ngay: 31 }), /âm lịch không hợp lệ/);
+  assert.throws(() => engine.tinhLaSo({ ...base, ngay: 30, thang_nhuan: true }), /âm lịch không hợp lệ/);
+  assert.throws(() => engine.tinhLaSo({ ...base, ngay: 1, nam: 2024, thang_nhuan: true }), /âm lịch không hợp lệ/);
+  const regular = engine.tinhLaSo({ ...base, ngay: 1 });
+  const leap = engine.tinhLaSo({ ...base, ngay: 1, thang_nhuan: true });
+  const equivalent = engine.tinhLaSo({ ...base, ngay: 22, thang: 3, duong_lich: true });
+  assert.deepEqual(regular.birth.duong_lich_ngay, { ngay: 20, thang: 2, nam: 2023 });
+  assert.deepEqual(leap.birth.duong_lich_ngay, { ngay: 22, thang: 3, nam: 2023 });
+  assert.equal(leap.birth.am_lich.nhuan, true);
+  assert.equal(equivalent.birth.am_lich.nhuan, true);
+  assert.equal(leap.birth.can_chi_ngay, equivalent.birth.can_chi_ngay);
+  assert.equal(leap.chart.thien_ban.gio_sinh, equivalent.chart.thien_ban.gio_sinh);
+  assert.deepEqual(leap.palaces, equivalent.palaces);
+  assert.match(R.renderSummaryCenter(leap), /nhuận/);
+});
+
+test("tháng âm thường và tháng nhuận liền kề có số ngày riêng", () => {
+  const r = engine.tinhLaSo({ ...BIRTH_1996, nam_xem: 2023, thang_xem: 2, ngay_xem: 20 });
+  assert.equal(r.han.luu_nhat.bang.length, 30);
+  assert.equal(r.han.luu_nhat.bang.at(-1).duong, "2023-03-21");
+  const leap = engine.tinhLaSo({ ...BIRTH_1996, nam_xem: 2023, thang_xem: 3, ngay_xem: 22, thang_lich: { nam: 2023, thang: 3 } });
+  assert.equal(leap.han.luu_nhat.bang.length, 29);
+  assert.equal(leap.han.luu_nhat.thang_nhuan, true);
+  assert.equal(leap.han.luu_nhat.bang.at(-1).duong, "2023-04-19");
+  assert.match(R.renderLichThang(leap), /nhuận/);
+  assert.match(R.renderLuuBang(leap), /tháng 2 nhuận/);
+});
+
+test("trẻ chưa vào đại vận vẫn lập được lá số", () => {
+  const r = engine.tinhLaSo({ ...BIRTH, ngay: 1, thang: 1, nam: 2025, nam_xem: 2026, thang_xem: 2, ngay_xem: 17 });
+  assert.equal(r.palaces.length, 12);
+  assert.equal(r.van.dai_van_hien_tai, null);
+  assert.equal(r.van.rows.length, 0);
+  assert.ok(r.han.luu_nhat);
+});

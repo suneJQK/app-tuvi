@@ -11,7 +11,7 @@
 
 | Tab | Nội dung |
 |---|---|
-| Lá số | Form nhập (dương/âm lịch, giờ sinh, giới tính, múi giờ); **bàn số trình bày theo lá số mẫu**: nền giấy sáng, kẻ ô, mỗi cung gồm `Can.Chi · Tên cung (Thân) · ĐV`, sao chính đậm + hai cột sao tốt/hung tô màu ngũ hành, chân ô `ĐV · Tràng sinh · LN`; ô giữa là bảng Họ tên / Năm / Tháng / Ngày / Giờ / Năm xem / Âm dương / Bản mệnh / Cân lương / Chủ mệnh / Chủ thân / Lai nhân cung; chú giải M-V-Đ-B-H và màu ngũ hành ở dưới bàn; mục **Lá số** chỉ hiển thị lá số (bàn số, dải hạn, chú giải); tài liệu an sao nằm ở mục riêng |
+| Lá số | Form nhập (dương/âm lịch, tháng âm nhuận, giờ sinh, giới tính, múi giờ); **bàn số trình bày theo lá số mẫu**: nền giấy sáng, kẻ ô, mỗi cung gồm `Can.Chi · Tên cung (Thân) · ĐV`, sao chính đậm + hai cột sao tốt/hung tô màu ngũ hành, chân ô `ĐV · Tràng sinh · LN`; ô giữa là bảng Họ tên / Năm / Tháng / Ngày / Giờ / Năm xem / Âm dương / Bản mệnh / Cân lương / Chủ mệnh / Chủ thân / Lai nhân cung; chú giải M-V-Đ-B-H và màu ngũ hành ở dưới bàn; mục **Lá số** chỉ hiển thị lá số (bàn số, dải hạn, chú giải); tài liệu an sao nằm ở mục riêng |
 | Tạo lá số mới | Nút **＋ Lá số mới** trên thanh trên (và cạnh nút Sửa) — xóa form, mở form trống để lập lá số khác mà không cần tải lại app |
 | Vận hạn | **Lịch tháng** chọn ngày hạn (ngày dương + ngày âm + Can Chi, chuyển tháng), chọn **giờ xem**; hạn tại thời điểm đó: Đại vận, Lưu niên Đại vận, Tiểu vận, Lưu niên năm, **Lưu nguyệt**, **Lưu nhật**, **Lưu thời**; bảng **hạn giờ** 12 canh giờ (Can Chi giờ + cung hạn, chạm để đổi giờ), mục **Cách tính hạn** giải thích từng bước Đấu quân → Lưu nguyệt → Lưu nhật → Lưu thời, bảng 10 năm |
 | Tài liệu an sao | Mục riêng trong menu ⚙: danh sách 108 sao theo hệ/vòng, tìm kiếm, chạm một sao để xem **nguyên tắc – công thức an sao – ví dụ tính trên chính lá số đang mở – vị trí đang an**. Chạm tên sao trên bàn số, trong bảng cung hoặc Danh bạ sao cũng mở thẳng mục này |
@@ -23,10 +23,12 @@ Bàn số có nhãn hạn trên từng cung: ĐV, LNĐV, TV, LN, LNg (lưu nguy�
 
 ### Quy tắc Đấu quân, Lưu nguyệt, Lưu nhật, Lưu thời (app tự tính, `engine/app_bridge.py`)
 - **Đấu quân năm sinh**: Địa Chi năm sinh (âm) làm tháng Giêng, nghịch đến tháng sinh (âm), rồi thuận đến giờ sinh thì dừng. Các năm sau Đấu quân thuận bàn, mỗi năm một cung.
-- **Lưu nguyệt**: tháng Giêng âm tại Đấu quân, các tháng sau thuận bàn, mỗi tháng một cung.
+- **Lưu nguyệt**: tháng Giêng âm tại Đấu quân, các tháng sau thuận bàn, mỗi tháng một cung. Tháng nhuận dùng cùng cung với tháng thường cùng số; ngày âm của tháng nhuận được đếm riêng.
 - **Lưu nhật**: mồng 1 âm tại cung Lưu nguyệt, thuận, mỗi ngày một cung đến hết tháng.
 - **Lưu thời (hạn giờ)**: tại cung Lưu nhật, thuận; Tý = cung Lưu nhật, mỗi canh giờ một cung. Can của giờ theo Ngũ Thử Độn (giờ Tý cùng Can với ngày), app hiển thị kèm khoảng giờ thực (Tý 23–01 … Hợi 21–23).
 - Ví dụ kiểm thử: nam 11/11/1996 giờ Tý (âm 1/10/1996) → Đấu quân Mão → tháng 1 âm 2026 ở Dậu (Phu thê).
+
+Khi nhập âm lịch, chọn **Tháng âm nhuận → Có** nếu ngày sinh thuộc tháng nhuận. Ứng dụng kiểm tra ngày và tháng nhuận theo múi giờ đã chọn. Với tháng sinh nhuận, phép an sao theo tháng sử dụng số tháng âm như tháng thường cùng số (không tự áp dụng các trường phái chia tháng nhuận). Trên lịch tháng, ký hiệu ⁿ đánh dấu ngày thuộc tháng nhuận.
 
 Tháng/ngày âm được đổi từ dương lịch bằng lịch của engine. Số ngày trong tháng âm được xác định bằng cách đổi từng ngày dương.
 
@@ -54,6 +56,8 @@ capacitor.config.json
 ```
 
 ## Chạy thử trên máy (trình duyệt)
+
+Yêu cầu Node.js 22.22.2 trở lên trong nhánh 22 (hoặc phiên bản được hỗ trợ theo `package.json`).
 
 ```bash
 npm install
@@ -87,7 +91,7 @@ npm run android:sync
 npm run android:open     # rồi Build > Build APK(s)
 ```
 
-Yêu cầu Android 7.0 trở lên (`minSdkVersion 24`), vì Pyodide cần WebAssembly và WebView hiện đại.
+Build Android cần JDK 21 và Android SDK 35. Yêu cầu Android 7.0 trở lên (`minSdkVersion 24`), vì Pyodide cần WebAssembly và WebView hiện đại.
 
 ## Nguồn và giới hạn
 - Engine an sao: `suneJQK/luangiaibysun` (commit `ef5d9bd`). Repo `luangiaibysun-clean` không truy cập được khi tích hợp nên dùng repo này.
