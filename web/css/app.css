@@ -530,9 +530,6 @@ tr.current td:first-child { border-left: 3px solid var(--gold); }
 .cell-foot2 .f-dv em { font-style: normal; color: #7e7256; font-weight: 400; }
 
 /* ===== Tài liệu an sao: mục lục theo hệ + chi tiết cách an ===== */
-.board .sc, .board .sc-chinh { cursor: pointer; }
-.board .sc:hover, .board .sc:focus-visible { text-decoration: underline; outline: none; }
-.star-link { cursor: pointer; text-decoration: underline dotted; text-underline-offset: 2px; }
 
 .an-sao-index h2 { margin: 0; }
 .an-sao-index .search { margin: 8px 0 4px; }
@@ -571,3 +568,55 @@ tr.current td:first-child { border-left: 3px solid var(--gold); }
 /* Chọn giờ xem nhanh trong thẻ Hạn giờ */
 .gio-pick { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 12px; color: var(--muted); }
 .gio-pick select { flex: 1; min-width: 0; }
+
+/* Bàn số luôn vừa chiều rộng điện thoại; chiều cao tự mở rộng theo nội dung. */
+@media (max-width: 720px) {
+  .board-wrap {
+    width: calc(100% + 16px); margin: 0 -8px; padding: 2px;
+    height: auto; min-height: 0; max-height: none; overflow: visible;
+  }
+  .board {
+    width: 100%; min-width: 0; height: auto; gap: 1px; padding: 1px;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-rows: repeat(4, minmax(0, auto));
+  }
+  .board .cell {
+    min-width: 0; min-height: 0; overflow: visible; border-radius: 0;
+    padding: 2px; gap: 1px; font-size: clamp(5px, 1.8vw, 10px);
+    line-height: 1.2; overflow-wrap: anywhere;
+  }
+  .board .cell-top { grid-template-columns: minmax(0, 1fr) auto; gap: 0 1px; }
+  .board .c-canchi { grid-column: 1; grid-row: 1; font-size: clamp(5px, 1.7vw, 9px); white-space: normal; overflow-wrap: anywhere; }
+  .board .c-so { grid-column: 2; grid-row: 1; font-size: clamp(5px, 1.7vw, 9px); }
+  .board .c-name { grid-column: 1 / -1; grid-row: 2; min-width: 0;
+    font-size: clamp(5.5px, 1.9vw, 10px); letter-spacing: 0; line-height: 1.15;
+    white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+  .board .c-name small, .board .cell-flags .flag { font-size: clamp(4.5px, 1.45vw, 8px); }
+  .board .cell-flags { gap: 1px; }
+  .board .cell-flags .flag { padding: 0 1px; }
+  .board .sc-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 2px; }
+  .board .sc, .board .sc-chinh, .board .sc-empty { font-size: clamp(5px, 1.8vw, 10px); line-height: 1.22; overflow-wrap: anywhere; }
+  .board .sc i { font-size: .9em; }
+  .board .luu-line { font-size: clamp(4.5px, 1.55vw, 8px); gap: 0 2px; margin-top: 1px; }
+  .board .luu-line span { white-space: normal; overflow-wrap: anywhere; }
+  .board .luu-line b.cur { padding: 0 1px; }
+  .board .cell-foot2 { display: flex; flex-wrap: wrap; gap: 1px 3px;
+    font-size: clamp(4.5px, 1.55vw, 8px); line-height: 1.2; }
+  .board .cell-foot2 > span { min-width: 0; overflow-wrap: anywhere; }
+  .board .cell-foot2 .f-trang { white-space: normal; }
+  .board .center { min-width: 0; overflow: visible; padding: 3px; gap: 2px;
+    font-size: clamp(5.5px, 1.8vw, 10px); overflow-wrap: anywhere; }
+  .board .ci-title { font-size: clamp(8px, 2.6vw, 15px); letter-spacing: 0; margin: 0; }
+  .board .ci-table, .board .center .kv-table { width: 100%; min-width: 0; table-layout: fixed;
+    font-size: clamp(5.5px, 1.8vw, 10px); }
+  .board .ci-table th, .board .ci-table td, .board .center .kv-table th, .board .center .kv-table td {
+    font-size: inherit; line-height: 1.15; padding: 1px; white-space: normal; overflow-wrap: anywhere;
+  }
+  .board .ci-sub { font-size: .9em; }
+  .board .ci-han { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; padding-top: 2px; }
+  .board .ci-han span, .board .ci-han b, .board .ci-han i { font-size: clamp(5px, 1.65vw, 9px); overflow-wrap: anywhere; }
+  .board .center-palace .cp-head { gap: 2px; flex-wrap: wrap; }
+  .board .center-palace .cp-head b { font-size: clamp(7px, 2vw, 12px); white-space: normal; }
+  .board .center-palace .cp-sec { font-size: clamp(5.5px, 1.8vw, 10px); line-height: 1.2; overflow-wrap: anywhere; }
+  .board .center-palace .btn.small-btn { min-height: 20px; padding: 1px 4px; font-size: clamp(6px, 1.8vw, 10px); }
+}

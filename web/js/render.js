@@ -144,8 +144,7 @@ function renderCell(p, tags, selected, marks = {}) {
   const stars = p.sao || { chinh: p.chinh_tinh, tot: p.phu_tinh.filter((x) => x.kind !== "hung"), hung: p.phu_tinh.filter((x) => x.kind === "hung"), trang_sinh: p.trang_sinh };
   const hanKeys = Object.entries(tags).filter(([, c]) => c === p.cung).map(([k]) => k);
   const el = (name) => ELEMENT_CLASS[name] || "";
-  const starLine = (st, cls) => `<div class="${cls} ${el(st.ngu_hanh)}" data-star="${esc(st.ten)}" role="button" tabindex="0"
-        title="Xem cách an sao ${esc(st.ten)}">${esc(st.ten)}${st.dac_tinh ? ` <i>(${esc(st.dac_tinh)})</i>` : ""}</div>`;
+  const starLine = (st, cls) => `<div class="${cls} ${el(st.ngu_hanh)}">${esc(st.ten)}${st.dac_tinh ? ` <i>(${esc(st.dac_tinh)})</i>` : ""}</div>`;
   const empty = stars.chinh.length === 0 ? `<div class="sc-empty">Vô chính diệu</div>` : "";
   const colTot = stars.tot.map((x) => starLine(x, "sc")).join("");
   const colHung = stars.hung.map((x) => starLine(x, "sc")).join("");
@@ -243,7 +242,7 @@ export function renderPalaceCenter(result, cungName) {
   if (!p) return renderSummaryCenter(result);
   const rel = result.relations[cungName] || {};
   const stars = p.sao || { chinh: p.chinh_tinh, tot: p.phu_tinh.filter((x) => x.kind !== "hung"), hung: p.phu_tinh.filter((x) => x.kind === "hung"), trang_sinh: p.trang_sinh };
-  const names = (list) => (list.length ? list.map((x) => `<span class="star-link ${ELEMENT_CLASS[x.ngu_hanh] || ""}" data-star="${esc(x.ten)}">${esc(x.ten)}</span>`).join(" · ") : "Không có");
+  const names = (list) => (list.length ? list.map((x) => `<span class="${ELEMENT_CLASS[x.ngu_hanh] || ""}">${esc(x.ten)}</span>`).join(" · ") : "Không có");
   const tags = hanTags(result);
   const hanNames = Object.entries(tags).filter(([, c]) => c === cungName).map(([k]) => TAG[k].title);
   const dvRange = p.dai_van != null ? `${p.dai_van}–${p.dai_van + 9} tuổi` : "—";
@@ -258,7 +257,7 @@ export function renderPalaceCenter(result, cungName) {
         <tr><th>Đang hạn</th><td>${esc(hanNames.join(", ") || "—")}</td></tr>
         <tr><th>Tam hợp · Xung</th><td>${relText(rel.tam_hop)} · ${relText(rel.xung_chieu)}</td></tr>
       </table>
-      <div class="cp-sec"><b>Chính tinh:</b> ${p.chinh_tinh.length ? p.chinh_tinh.map((x) => `<span class="star-link ${ELEMENT_CLASS[x.ngu_hanh] || ""}" data-star="${esc(x.ten)}">${esc(x.ten)}</span>${x.dac_tinh ? ` (${esc(x.dac_tinh)})` : ""}`).join(" · ") : "Vô chính diệu"}</div>
+      <div class="cp-sec"><b>Chính tinh:</b> ${p.chinh_tinh.length ? p.chinh_tinh.map((x) => `<span class="${ELEMENT_CLASS[x.ngu_hanh] || ""}">${esc(x.ten)}</span>${x.dac_tinh ? ` (${esc(x.dac_tinh)})` : ""}`).join(" · ") : "Vô chính diệu"}</div>
       <div class="cp-sec"><b>Sao tốt (${stars.tot.length}):</b> ${names(stars.tot)}</div>
       <div class="cp-sec"><b>Hung tinh (${stars.hung.length}):</b> ${names(stars.hung)}</div>
       <div class="cp-sec"><b>Nhị hợp:</b> ${relText(rel.nhi_hop)} · <b>Giáp:</b> ${relText(rel.giap_cung)}</div>

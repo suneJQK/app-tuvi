@@ -197,12 +197,27 @@ test("tài liệu an sao là mục riêng, chọn sao hiện cách an", async ()
   assert.ok(detail && detail.textContent.includes("Cách an sao Tử vi"));
   assert.ok(detail.textContent.includes("Công thức") && detail.textContent.includes("Vị trí đang an"));
 
-  // chạm sao trên bàn số cũng mở đúng tài liệu ở mục riêng
+  // Chạm sao trên bàn số chỉ chọn cung, không chuyển tới tài liệu an sao.
   click($('.fn[data-view="view-la-so"]'));
   await wait(50);
-  click($('#board [data-star="Lộc tồn"]'));
-  await waitFor(() => $(".view.active")?.id === "view-an-sao");
-  assert.ok($("#an-sao-detail")?.textContent.includes("Lộc tồn"));
+  const star = $("#board .cell .sc");
+  assert.ok(star && !star.hasAttribute("data-star") && !star.hasAttribute("tabindex"));
+  click(star);
+  assert.equal($(".view.active")?.id, "view-la-so");
+  assert.ok($("#board .center-palace"));
+  const centerStar = $("#board .center-palace .cp-sec span");
+  if (centerStar) click(centerStar);
+  assert.equal($(".view.active")?.id, "view-la-so");
+  assert.ok(!$("#board [data-star]"));
+
+  // Danh bạ sao vẫn mở được tài liệu như trước.
+  click($('.fn[data-view="view-sao"]'));
+  const directoryStar = $("#sao-list [data-an-sao]");
+  assert.ok(directoryStar);
+  const name = directoryStar.dataset.anSao;
+  click(directoryStar);
+  assert.equal($(".view.active")?.id, "view-an-sao");
+  assert.ok($("#an-sao-detail")?.textContent.includes(name));
 });
 
 test("nút Lá số mới mở form trống", async () => {

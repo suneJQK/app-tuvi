@@ -188,9 +188,9 @@ test("tài liệu an sao: mọi sao trên lá số đều có cách an kèm ví 
   const hoa = r.an_sao.filter((d) => ["Hóa lộc", "Hóa quyền", "Hóa khoa", "Hóa kỵ"].includes(d.ten));
   assert.equal(hoa.length, 4);
   assert.ok(hoa.every((d) => d.he === "Tứ Hóa" && d.cong_thuc.includes("Giáp")));
-  // chạm sao trên bàn số mở được tài liệu
+  // Sao trên lá số không còn là liên kết sang tài liệu.
   const board = R.renderBoard(r, "Mệnh");
-  assert.ok(board.includes('data-star="Tử vi"'));
+  assert.ok(!board.includes("data-star="));
   const detail = R.renderAnSaoDetail(r, "Tử vi");
   assert.ok(detail.includes("Cách an sao Tử vi") && detail.includes("as-formula") && detail.includes("Vị trí đang an"));
   const index = R.renderAnSaoIndex(r);

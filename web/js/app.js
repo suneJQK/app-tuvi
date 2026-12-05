@@ -437,16 +437,7 @@ function bindEvents() {
     $("#cach-result").innerHTML = renderCach(state.result, state.cachFilter);
   });
 
-  // ----- Tài liệu an sao: chạm tên sao ở bàn số / bảng cung / mục lục
-  $("#board").addEventListener("click", (ev) => {
-    const star = ev.target.closest("[data-star]");
-    if (star) { ev.stopPropagation(); openAnSao(star.dataset.star, false); }
-  });
-  $("#board").addEventListener("keydown", (ev) => {
-    if (ev.key !== "Enter" && ev.key !== " ") return;
-    const star = ev.target.closest("[data-star]");
-    if (star) { ev.preventDefault(); ev.stopPropagation(); openAnSao(star.dataset.star); }
-  });
+  // ----- Tài liệu an sao: chọn sao từ mục lục riêng
   $("#an-sao-panel").addEventListener("click", (ev) => {
     const chip = ev.target.closest("[data-an-sao]");
     if (chip) {
