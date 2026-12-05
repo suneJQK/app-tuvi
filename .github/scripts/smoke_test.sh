@@ -52,7 +52,7 @@ adb exec-out screencap -p > $OUT/1_main.png
 echo "== start"
 adb shell input swipe 500 1800 500 300 300
 sleep 2
-tap_text "Bắt đầu dịch màn hình|btnStart"
+tap_text "id/btnStart$"
 sleep 4
 adb exec-out screencap -p > $OUT/2_consent.png
 # Hộp thoại hệ thống "Start recording or casting" – nút xác nhận
