@@ -194,9 +194,15 @@ class ScreenTranslateService : Service(), OverlayController.Listener {
         scope.launch {
             try {
                 ov.hideTranslations()
-                ov.setBusy(true)
-                delay(280) // chờ khung hình mới (không còn lớp phủ cũ)
-                val frame = capturer?.capture(ov.ownWindowRects())
+                // Ẩn bong bóng trong lúc chụp để không che mất chữ nằm bên dưới nó
+                ov.setBubbleVisible(false)
+                delay(300) // chờ khung hình mới (không còn lớp phủ cũ / bong bóng)
+                val frame = try {
+                    capturer?.capture(ov.ownWindowRects())
+                } finally {
+                    ov.setBubbleVisible(true)
+                    ov.setBusy(true)
+                }
                 Log.i(TAG, "overlay pass: frame=${frame?.bitmap?.width}x${frame?.bitmap?.height}")
                 if (frame == null) {
                     toast("Chưa nhận được hình ảnh màn hình, thử lại sau giây lát")

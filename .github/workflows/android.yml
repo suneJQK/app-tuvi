@@ -123,6 +123,12 @@ jobs:
           pip install --quiet pillow
           python3 .github/scripts/export_shot.py smoke/4_translated.png ${{ matrix.api }}
 
+      - name: Export detail screenshot (annotation)
+        if: always()
+        run: |
+          [ -f smoke/5_detail.png ] || exit 0
+          python3 .github/scripts/export_shot.py smoke/5_detail.png ${{ matrix.api }}d
+
       - name: Export translation log
         if: always()
         run: |

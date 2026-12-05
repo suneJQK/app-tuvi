@@ -68,10 +68,14 @@ adb exec-out screencap -p > $OUT/4_translated.png
 adb shell dumpsys window windows | grep -E "Window\{.*screentranslator\}" > $OUT/overlay_windows.txt
 echo "overlay windows after tap: $(wc -l < $OUT/overlay_windows.txt)"
 adb shell dumpsys window windows | grep -A30 -E "Window #[0-9]+ Window\{.*screentranslator\}" | grep -E "Window #|mAttrs|mFrame|frame=|mViewVisibility|mHasSurface|isOnScreen|isVisible|mShownPosition|alpha|mDrawState" > $OUT/overlay_detail.txt
-# Chạm lần nữa để đóng bản dịch
+# Chạm vào bản dịch đoạn văn dài → thẻ xem đầy đủ
+adb shell input tap 528 400
+sleep 2
+adb exec-out screencap -p > $OUT/5_detail.png
+# Chạm bong bóng để đóng bản dịch
 adb shell input tap $BX $BY
 sleep 3
-adb exec-out screencap -p > $OUT/4_translated.png
+adb exec-out screencap -p > $OUT/6_closed.png
 
 adb logcat -d > $OUT/logcat.txt
 APP_PID=$(adb shell pidof $PKG | tr -d '\r')
