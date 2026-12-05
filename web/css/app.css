@@ -557,3 +557,10 @@ tr.current td:first-child { border-left: 3px solid var(--gold); }
   .as-sec p { font-size: 12px; }
 }
 .as-chip.active { border-color: var(--gold); background: #3a3327; color: #fff3d6; }
+
+/* Liên kết mở tài liệu an sao */
+.link-btn { background: none; border: none; color: var(--blue); font-size: 11.5px; padding: 2px 0; cursor: pointer; }
+.link-btn:hover { text-decoration: underline; }
+.star-row .top b[data-an-sao] { cursor: pointer; }
+.board-hint { margin: -4px 2px 12px; }
+#view-an-sao .an-sao-index { margin-bottom: 10px; }

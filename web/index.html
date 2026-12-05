@@ -36,6 +36,7 @@
       <button class="fn" data-view="view-la-so"><i>🏠</i>Lá số</button>
       <button class="fn" data-view="view-van"><i>⏳</i>Vận hạn</button>
       <button class="fn" data-view="view-cach"><i>✦</i>Cách cục</button>
+      <button class="fn" data-view="view-an-sao"><i>📖</i>Tài liệu an sao</button>
       <button class="fn" data-view="view-sao"><i>★</i>Danh bạ sao</button>
       <button class="fn" data-view="view-ho-so"><i>💾</i>Hồ sơ</button>
       <button type="button" class="btn" id="btn-menu-close">Đóng</button>
@@ -94,7 +95,7 @@
         <div class="board-wrap" id="board-wrap"><div id="board" class="board"></div><svg id="board-lines" class="board-lines" aria-hidden="true"></svg></div>
         <div id="han-strip-slot"></div>
         <div id="board-legend"></div>
-        <div id="an-sao-panel"></div>
+        <p class="hint board-hint">Chạm tên một sao để mở <b>Tài liệu an sao</b> của sao đó.</p>
       </div>
       <div id="la-so-empty" class="card empty">Nhập ngày sinh và bấm <b>Lập lá số</b>.</div>
     </section>
@@ -130,7 +131,15 @@
       <div id="cach-result"></div>
     </section>
 
-    <!-- 4. Danh bạ sao -->
+    <!-- 4. Tài liệu an sao -->
+    <section id="view-an-sao" class="view">
+      <div id="an-sao-empty" class="card empty">Hãy lập lá số trước để xem vị trí sao và ví dụ an sao trên chính lá số của bạn.</div>
+      <div id="an-sao-result" class="hidden">
+        <div id="an-sao-panel"></div>
+      </div>
+    </section>
+
+    <!-- 5. Danh bạ sao -->
     <section id="view-sao" class="view">
       <div id="sao-empty" class="card empty">Hãy lập lá số trước.</div>
       <div id="sao-result" class="hidden">
@@ -139,7 +148,7 @@
       </div>
     </section>
 
-    <!-- 5. Hồ sơ -->
+    <!-- 6. Hồ sơ -->
     <section id="view-ho-so" class="view">
       <div id="ho-so-list"></div>
     </section>

@@ -548,6 +548,7 @@ export function renderAnSaoIndex(result, filter = "") {
   return `<div class="card an-sao-index">
       <div class="card-head"><h2>Tài liệu an sao</h2>
         <span class="small muted">${docs.length} sao · chạm một sao để xem</span></div>
+      <p class="hint" style="margin:4px 2px 0">Chọn một sao để xem nguyên tắc, công thức an sao và ví dụ tính trên lá số đang mở.</p>
       <input id="an-sao-search" class="search" type="search" value="${esc(filter)}" placeholder="Tìm sao (ví dụ: Tử vi, Lộc tồn, Hóa kỵ…)" />
       ${groups.map((g) => `
         <div class="as-group">
@@ -581,7 +582,8 @@ export function renderSao(result, query) {
   if (!list.length) return `<div class="card empty">Không có sao khớp “${esc(query)}”.</div>`;
   return list.map((s) => `
     <div class="star-row" data-star="${esc(s.ten)}">
-      <div class="top"><b>${esc(s.ten)}</b><span class="small muted">${esc(s.nhom)} · ${esc(s.ngu_hanh)} · ${s.cung.length} cung</span></div>
+      <div class="top"><b data-an-sao="${esc(s.ten)}" title="Xem cách an sao ${esc(s.ten)}">${esc(s.ten)}</b><span class="small muted">${esc(s.nhom)} · ${esc(s.ngu_hanh)} · ${s.cung.length} cung</span></div>
+      <div class="small"><button type="button" class="link-btn" data-an-sao="${esc(s.ten)}">Cách an sao ›</button></div>
       <div class="cungs">${s.cung.map((c) => `${esc(c.cung)} (${esc(c.dia_chi)})${c.dac_tinh ? ` · ${esc(c.dac_tinh)}` : ""}`).join("<br>")}
         ${s.phuong_vi ? `<br><span class="muted">Phương vị: ${esc(s.phuong_vi)}</span>` : ""}</div>
     </div>`).join("");

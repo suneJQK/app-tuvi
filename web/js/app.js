@@ -95,7 +95,7 @@ function blankBirthForm() {
 
 // ------------------------------------------------------------ điều hướng view
 
-const VIEWS = ["la-so", "van", "cach", "sao", "ho-so"];
+const VIEWS = ["la-so", "van", "cach", "an-sao", "sao", "ho-so"];
 
 function navigate(view) {
   if (view === "new") {
@@ -177,16 +177,24 @@ function renderAll() {
   $("#cach-tinh").innerHTML = renderCachTinh(r);
   $("#van-table").innerHTML = renderVanTable(r);
   $("#luu-bang").innerHTML = renderLuuBang(r);
-  $("#an-sao-panel").innerHTML = renderAnSaoIndex(r, state.anSaoFilter);
-  renderAnSaoPanel();
+  $("#an-sao-empty").classList.toggle("hidden", !!r);
+  $("#an-sao-result").classList.toggle("hidden", !r);
+  if (r) {
+    $("#an-sao-panel").innerHTML = renderAnSaoIndex(r, state.anSaoFilter);
+    renderAnSaoPanel();
+  }
   $("#sao-list").innerHTML = renderSao(r, $("#sao-search").value);
 }
 
 /** Hiện/ẩn khung tài liệu an sao của một sao. */
 function renderAnSaoPanel(scroll = false) {
   const slot = $("#an-sao-panel");
+  if (!slot) return;
   const detail = state.anSao && state.result ? renderAnSaoDetail(state.result, state.anSao) : "";
   slot.querySelectorAll("#an-sao-detail").forEach((el) => el.remove());
+  slot.querySelectorAll(".as-chip").forEach((chip) => {
+    chip.classList.toggle("active", chip.dataset.anSao === state.anSao);
+  });
   if (detail) {
     slot.insertAdjacentHTML("beforeend", detail);
     if (scroll) slot.querySelector("#an-sao-detail").scrollIntoView({ behavior: "smooth", block: "center" });
@@ -194,7 +202,11 @@ function renderAnSaoPanel(scroll = false) {
 }
 
 function openAnSao(ten, scroll = true) {
-  if (!state.result) return;
+  if (!state.result) {
+    toast("Hãy lập lá số trước để xem tài liệu an sao.", true);
+    return;
+  }
+  navigate("an-sao");
   state.anSao = ten;
   renderAnSaoPanel(scroll);
   document.querySelectorAll("#an-sao-panel .as-chip").forEach((chip) => {
@@ -390,7 +402,7 @@ function bindEvents() {
   // ----- Tài liệu an sao: chạm tên sao ở bàn số / bảng cung / mục lục
   $("#board").addEventListener("click", (ev) => {
     const star = ev.target.closest("[data-star]");
-    if (star) { ev.stopPropagation(); openAnSao(star.dataset.star); }
+    if (star) { ev.stopPropagation(); openAnSao(star.dataset.star, false); }
   });
   $("#board").addEventListener("keydown", (ev) => {
     if (ev.key !== "Enter" && ev.key !== " ") return;
@@ -399,10 +411,18 @@ function bindEvents() {
   });
   $("#an-sao-panel").addEventListener("click", (ev) => {
     const chip = ev.target.closest("[data-an-sao]");
-    if (chip) { openAnSao(chip.dataset.anSao, false); return; }
+    if (chip) {
+      state.anSao = chip.dataset.anSao;
+      renderAnSaoPanel();
+      document.querySelectorAll("#an-sao-panel .as-chip").forEach((c) => {
+        c.classList.toggle("active", c.dataset.anSao === state.anSao);
+      });
+      return;
+    }
     if (ev.target.closest("[data-close-an-sao]")) {
       state.anSao = null;
       renderAnSaoPanel();
+      document.querySelectorAll("#an-sao-panel .as-chip.active").forEach((c) => c.classList.remove("active"));
     }
   });
   $("#an-sao-panel").addEventListener("input", (ev) => {
@@ -448,6 +468,8 @@ function bindEvents() {
     if (state.result) $("#sao-list").innerHTML = renderSao(state.result, $("#sao-search").value);
   });
   $("#sao-list").addEventListener("click", (ev) => {
+    const doc = ev.target.closest("[data-an-sao]");
+    if (doc) { ev.stopPropagation(); openAnSao(doc.dataset.anSao, false); return; }
     const row = ev.target.closest(".star-row");
     if (row) row.classList.toggle("open");
   });
