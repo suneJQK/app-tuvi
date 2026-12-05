@@ -127,7 +127,7 @@ jobs:
         if: always()
         run: |
           [ -f smoke/app_log.txt ] || exit 0
-          msg=$(grep -E "ScreenTranslateService|OnlineTranslator|TranslatorEngine|AndroidRuntime|System.err" smoke/app_log.txt | tail -25 | cut -c1-600 | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')
+          msg=$( (grep -E "TranslationOverlay|ScreenTranslateService|AndroidRuntime|System.err" smoke/app_log.txt | tail -12; cat smoke/overlay_detail.txt)  | cut -c1-600 | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')
           echo "::notice title=Translations ${{ matrix.api }}::${msg:-<empty app log>}"
 
       - uses: actions/upload-artifact@v4

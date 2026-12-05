@@ -202,7 +202,11 @@ class TranslationOverlayView(
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        if (dirty && width > 0) relayout()
+        if (dirty && width > 0) {
+            relayout()
+            android.util.Log.i("TranslationOverlay", "draw ${width}x$height loc=${loc[0]},${loc[1]} items=${items.size} " +
+                items.take(6).joinToString(" | ") { "${it.rect.toShortString()} '${it.block.translated.take(25)}'" })
+        }
         getLocationOnScreen(loc)
 
         canvas.save()

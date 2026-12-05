@@ -63,10 +63,11 @@ BX=$(( (8 + 28) * DENS / 160 ))
 BY=$(( H / 3 + 28 * DENS / 160 ))
 echo "tap bubble at $BX $BY (size $SIZE density $DENS)"
 adb shell input tap $BX $BY
-for i in $(seq 1 12); do sleep 5; n=$(adb shell dumpsys window windows | grep -cE "Window\{.*screentranslator\}"); [ "$n" -ge 2 ] && break; done; echo "waited $((i*5))s"
+for i in $(seq 1 60); do sleep 1; n=$(adb shell dumpsys window windows | grep -cE "Window\{.*screentranslator\}"); [ "$n" -ge 2 ] && break; done; echo "waited ${i}s"; sleep 1
 adb exec-out screencap -p > $OUT/4_translated.png
 adb shell dumpsys window windows | grep -E "Window\{.*screentranslator\}" > $OUT/overlay_windows.txt
 echo "overlay windows after tap: $(wc -l < $OUT/overlay_windows.txt)"
+adb shell dumpsys window windows | grep -A30 -E "Window #[0-9]+ Window\{.*screentranslator\}" | grep -E "Window #|mAttrs|mFrame|frame=|mViewVisibility|mHasSurface|isOnScreen|isVisible|mShownPosition|alpha|mDrawState" > $OUT/overlay_detail.txt
 # Chạm lần nữa để đóng bản dịch
 adb shell input tap $BX $BY
 sleep 3
