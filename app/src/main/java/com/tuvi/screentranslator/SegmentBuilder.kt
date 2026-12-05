@@ -29,7 +29,8 @@ object SegmentBuilder {
     private val SENTENCE_END_LATIN = charArrayOf('.', '!', '?', ':', ';', '…')
     private val SENTENCE_END_CJK = charArrayOf('。', '！', '？', '：', '；', '.', '!', '?', ':', '…')
 
-    fun build(text: Text, script: Script, inv: Float): List<Segment> {
+    /** @param ignoreTopPx bỏ qua chữ nằm trong vùng thanh trạng thái (giờ, biểu tượng hệ thống). */
+    fun build(text: Text, script: Script, inv: Float, ignoreTopPx: Int = 0): List<Segment> {
         val cjk = script == Script.CHINESE || script == Script.JAPANESE || script == Script.KOREAN
         val out = ArrayList<Segment>()
 
@@ -40,7 +41,9 @@ object SegmentBuilder {
                 if (!isUsable(t, cjk)) return@mapNotNull null
                 val conf = runCatching { line.confidence }.getOrDefault(1f)
                 if (conf > 0f && conf < 0.35f) return@mapNotNull null
-                LineInfo(scale(box, inv), t)
+                val screenBox = scale(box, inv)
+                if (screenBox.bottom <= ignoreTopPx) return@mapNotNull null
+                LineInfo(screenBox, t)
             }
             if (lines.isEmpty()) continue
             val blockRight = lines.maxOf { it.box.right }

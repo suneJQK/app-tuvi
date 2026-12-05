@@ -141,6 +141,7 @@ class ScreenTranslateService : Service(), OverlayController.Listener {
 
         capturer = ScreenCapturer(uiContext, mp).also { it.start() }
         engine = TranslatorEngine().also { e ->
+            e.ignoreTopPx = statusBarHeight() + 2
             e.onStatus = { msg ->
                 overlays?.setSubtitleStatus(msg)
                 toast(msg)
@@ -375,6 +376,11 @@ class ScreenTranslateService : Service(), OverlayController.Listener {
         val display = dm.getDisplay(Display.DEFAULT_DISPLAY) ?: return this
         return createDisplayContext(display)
             .createWindowContext(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, null)
+    }
+
+    private fun statusBarHeight(): Int {
+        val id = resources.getIdentifier("status_bar_height", "dimen", "android")
+        return if (id > 0) resources.getDimensionPixelSize(id) else (24 * resources.displayMetrics.density).toInt()
     }
 
     private fun toast(msg: String) {

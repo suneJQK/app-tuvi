@@ -50,6 +50,9 @@ class TranslatorEngine {
         LanguageIdentificationOptions.Builder().setConfidenceThreshold(0.45f).build()
     )
 
+    /** Chiều cao thanh trạng thái (px) – chữ trong vùng này bị bỏ qua. */
+    var ignoreTopPx: Int = 0
+
     /** Báo trạng thái (ví dụ "đang tải gói ngôn ngữ") cho giao diện. */
     var onStatus: ((String) -> Unit)? = null
 
@@ -69,7 +72,7 @@ class TranslatorEngine {
         targetCode: String,
         online: Boolean,
     ): List<TranslatedBlock> {
-        val segments = SegmentBuilder.build(text, source.script, 1f / scale)
+        val segments = SegmentBuilder.build(text, source.script, 1f / scale, ignoreTopPx)
         Log.i(TAG, "OCR: ${text.textBlocks.size} blocks -> ${segments.size} segments: " +
             segments.take(12).joinToString(" | ") { it.text })
         if (segments.isEmpty()) return emptyList()
