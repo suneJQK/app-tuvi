@@ -1,4 +1,20 @@
 <resources>
-    <color name="launcher_bg">#1565C0</color>
-    <color name="brand">#1565C0</color>
+    <!-- Thương hiệu -->
+    <color name="brand">#2563EB</color>
+    <color name="brand_dark">#1D4ED8</color>
+    <color name="brand_indigo">#4F46E5</color>
+    <color name="launcher_bg">#2563EB</color>
+    <color name="danger">#DC2626</color>
+    <color name="success">#22C55E</color>
+
+    <!-- Bề mặt & chữ (chế độ sáng) -->
+    <color name="bg_app">#F3F5FA</color>
+    <color name="surface_card">#FFFFFF</color>
+    <color name="surface_soft">#F1F4F9</color>
+    <color name="text_primary">#0F172A</color>
+    <color name="text_secondary">#64748B</color>
+    <color name="divider">#E8ECF3</color>
+    <color name="brand_container">#E0E9FF</color>
+    <color name="warn_bg">#FFF7ED</color>
+    <color name="warn_fg">#C2410C</color>
 </resources>

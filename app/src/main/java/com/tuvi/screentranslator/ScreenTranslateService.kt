@@ -214,7 +214,11 @@ class ScreenTranslateService : Service(), OverlayController.Listener {
                     frame.bitmap.recycle()
                 }
                 Log.i(TAG, "overlay pass: ${blocks.size} blocks")
-                ov.showTranslations(blocks)
+                if (blocks.isEmpty()) {
+                    toast("Không tìm thấy chữ cần dịch trên màn hình")
+                } else {
+                    ov.showTranslations(blocks)
+                }
             } catch (t: Throwable) {
                 Log.e(TAG, "overlay pass failed", t)
                 toast("Lỗi dịch: ${t.message}")

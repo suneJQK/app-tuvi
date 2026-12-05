@@ -11,8 +11,7 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.View
-import android.widget.AdapterView
-import android.widget.ArrayAdapter
+import android.content.res.ColorStateList
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
@@ -23,6 +22,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.mlkit.nl.translate.TranslateLanguage
 import com.tuvi.screentranslator.databinding.ActivityMainBinding
+import com.tuvi.screentranslator.databinding.ItemGuideStepBinding
 import kotlinx.coroutines.launch
 
 class MainActivity : AppCompatActivity() {
@@ -59,6 +59,7 @@ class MainActivity : AppCompatActivity() {
 
         setupLanguagePickers()
         setupModeOptions()
+        setupGuide()
 
         binding.btnOverlayPermission.setOnClickListener { openOverlaySettings() }
         binding.btnDownload.setOnClickListener { downloadModels() }
@@ -70,9 +71,7 @@ class MainActivity : AppCompatActivity() {
 
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                ScreenTranslateService.running.collect { running ->
-                    binding.btnStart.text = if (running) "Dừng dịch màn hình" else "Bắt đầu dịch màn hình"
-                }
+                ScreenTranslateService.running.collect { running -> renderRunning(running) }
             }
         }
     }
@@ -111,39 +110,58 @@ class MainActivity : AppCompatActivity() {
     // ------------------------------------------------------------------ Cài đặt
 
     private fun setupLanguagePickers() {
-        val sources = Languages.sources
-        binding.spinnerSource.adapter = ArrayAdapter(
-            this, android.R.layout.simple_spinner_dropdown_item, sources.map { it.label }
-        )
-        binding.spinnerSource.setSelection(sources.indexOf(Languages.source(prefs.sourceCode)))
-        binding.spinnerSource.onItemSelectedListener = simpleListener { pos ->
-            if (prefs.sourceCode != sources[pos].code) prefs.sourceCode = sources[pos].code
-            refreshModelStatus()
+        renderLanguages()
+        binding.sourceBox.setOnClickListener {
+            val sources = Languages.sources
+            val current = sources.indexOf(Languages.source(prefs.sourceCode))
+            MaterialAlertDialogBuilder(this)
+                .setTitle("Dịch từ")
+                .setSingleChoiceItems(sources.map { it.label }.toTypedArray(), current) { d, which ->
+                    prefs.sourceCode = sources[which].code
+                    renderLanguages()
+                    d.dismiss()
+                }
+                .show()
         }
-
-        val targets = Languages.targets
-        binding.spinnerTarget.adapter = ArrayAdapter(
-            this, android.R.layout.simple_spinner_dropdown_item, targets.map { it.label }
-        )
-        binding.spinnerTarget.setSelection(targets.indexOf(Languages.target(prefs.targetCode)))
-        binding.spinnerTarget.onItemSelectedListener = simpleListener { pos ->
-            if (prefs.targetCode != targets[pos].code) prefs.targetCode = targets[pos].code
-            refreshModelStatus()
+        binding.targetBox.setOnClickListener {
+            val targets = Languages.targets
+            val current = targets.indexOf(Languages.target(prefs.targetCode))
+            MaterialAlertDialogBuilder(this)
+                .setTitle("Dịch sang")
+                .setSingleChoiceItems(targets.map { it.label }.toTypedArray(), current) { d, which ->
+                    prefs.targetCode = targets[which].code
+                    renderLanguages()
+                    d.dismiss()
+                }
+                .show()
+        }
+        binding.btnSwap.setOnClickListener {
+            val src = prefs.sourceCode
+            val tgt = prefs.targetCode
+            val newSource = Languages.sources.firstOrNull { it.code == tgt }
+            val newTarget = Languages.targets.firstOrNull { it.code == src }
+            if (src == null || newSource == null || newTarget == null) {
+                Toast.makeText(this, "Không thể đổi chiều với lựa chọn hiện tại", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            prefs.sourceCode = newSource.code
+            prefs.targetCode = newTarget.code
+            binding.btnSwap.animate().rotationBy(180f).setDuration(250).start()
+            renderLanguages()
         }
     }
 
+    private fun renderLanguages() {
+        val src = Languages.source(prefs.sourceCode)
+        binding.sourceLabel.text = if (src.code == null) "Tự động" else src.label
+        binding.targetLabel.text = Languages.target(prefs.targetCode).label
+        refreshModelStatus()
+    }
+
     private fun setupModeOptions() {
-        binding.modeGroup.check(
-            if (prefs.mode == TranslateMode.SUBTITLE) R.id.modeSubtitle else R.id.modeOverlay
-        )
-        binding.subtitleOptions.visibility =
-            if (prefs.mode == TranslateMode.SUBTITLE) View.VISIBLE else View.GONE
-        binding.modeGroup.setOnCheckedChangeListener { _, id ->
-            val mode = if (id == R.id.modeSubtitle) TranslateMode.SUBTITLE else TranslateMode.OVERLAY
-            prefs.mode = mode
-            binding.subtitleOptions.visibility =
-                if (mode == TranslateMode.SUBTITLE) View.VISIBLE else View.GONE
-        }
+        renderMode()
+        binding.modeOverlay.setOnClickListener { prefs.mode = TranslateMode.OVERLAY; renderMode() }
+        binding.modeSubtitle.setOnClickListener { prefs.mode = TranslateMode.SUBTITLE; renderMode() }
 
         val seconds = (prefs.intervalMs / 500L * 0.5f).coerceIn(0.5f, 5f)
         binding.sliderInterval.value = seconds
@@ -155,13 +173,47 @@ class MainActivity : AppCompatActivity() {
 
         binding.switchOnline.isChecked = prefs.onlineTranslate
         binding.switchOnline.setOnCheckedChangeListener { _, checked -> prefs.onlineTranslate = checked }
+        binding.rowOnline.setOnClickListener { binding.switchOnline.toggle() }
 
         binding.switchOriginal.isChecked = prefs.showOriginal
         binding.switchOriginal.setOnCheckedChangeListener { _, checked -> prefs.showOriginal = checked }
     }
 
+    private fun renderMode() {
+        val subtitle = prefs.mode == TranslateMode.SUBTITLE
+        binding.modeOverlay.isChecked = !subtitle
+        binding.modeSubtitle.isChecked = subtitle
+        binding.subtitleOptions.visibility = if (subtitle) View.VISIBLE else View.GONE
+    }
+
+    private fun setupGuide() {
+        val steps = listOf(
+            "Bấm “Bắt đầu dịch màn hình”" to "Chọn “Toàn bộ màn hình” khi Android hỏi quyền ghi / truyền màn hình.",
+            "Mở ứng dụng cần dịch" to "Game, truyện, mạng xã hội… bong bóng dịch sẽ nổi trên màn hình.",
+            "Chạm bong bóng để dịch" to "Chạm vào một bản dịch để xem đầy đủ, chạm chỗ trống để đóng. Kéo để di chuyển, nhấn giữ để mở cài đặt.",
+        )
+        steps.forEachIndexed { i, (title, desc) ->
+            val item = ItemGuideStepBinding.inflate(layoutInflater, binding.guideList, false)
+            item.stepNumber.text = (i + 1).toString()
+            item.stepTitle.text = title
+            item.stepDesc.text = desc
+            binding.guideList.addView(item.root)
+        }
+        binding.txtVersion.text = "Phiên bản ${BuildConfig.VERSION_NAME} · Nhận dạng chữ xử lý ngay trên máy"
+    }
+
+    private fun renderRunning(running: Boolean) {
+        binding.btnStart.text = if (running) "Dừng dịch màn hình" else "Bắt đầu dịch màn hình"
+        binding.btnStart.setIconResource(if (running) R.drawable.ic_stop else R.drawable.ic_play)
+        binding.btnStart.backgroundTintList = ColorStateList.valueOf(
+            ContextCompat.getColor(this, if (running) R.color.danger else R.color.brand)
+        )
+        binding.statusText.text = if (running) "Đang hoạt động" else "Đang tắt"
+        binding.statusDot.setBackgroundResource(if (running) R.drawable.dot_on else R.drawable.dot_off)
+    }
+
     private fun updateIntervalLabel(seconds: Float) {
-        binding.txtInterval.text = "Quét màn hình mỗi %.1f giây".format(seconds)
+        binding.txtInterval.text = "%.1f giây".format(seconds)
     }
 
     // ------------------------------------------------------------------ Gói ngôn ngữ
@@ -176,11 +228,11 @@ class MainActivity : AppCompatActivity() {
         lifecycleScope.launch {
             val langs = neededLanguages().filter { it != TranslateLanguage.ENGLISH }
             val missing = langs.filter { !engine.isModelDownloaded(it) }
+            binding.btnDownload.visibility = if (missing.isEmpty()) View.GONE else View.VISIBLE
             binding.txtModelStatus.text = if (missing.isEmpty()) {
-                "✓ Gói ngôn ngữ đã sẵn sàng – có thể dịch ngoại tuyến"
+                "Đã sẵn sàng · dịch được khi không có mạng"
             } else {
-                "Chưa tải: " + missing.joinToString { Languages.displayName(it) } +
-                    " (sẽ tự tải khi dịch lần đầu)"
+                "Chưa tải: " + missing.joinToString { Languages.displayName(it) }
             }
         }
     }
@@ -195,7 +247,7 @@ class MainActivity : AppCompatActivity() {
         }
         binding.btnDownload.isEnabled = false
         binding.downloadProgress.visibility = View.VISIBLE
-        binding.txtModelStatus.text = "Đang tải… (khoảng 30MB mỗi ngôn ngữ)"
+        binding.txtModelStatus.text = "Đang tải (~30MB mỗi ngôn ngữ)…"
         lifecycleScope.launch {
             try {
                 engine.ensureModels(src, tgt)
@@ -255,12 +307,5 @@ class MainActivity : AppCompatActivity() {
         } catch (_: Throwable) {
             startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION))
         }
-    }
-
-    private fun simpleListener(onSelect: (Int) -> Unit) = object : AdapterView.OnItemSelectedListener {
-        override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) =
-            onSelect(position)
-
-        override fun onNothingSelected(parent: AdapterView<*>?) = Unit
     }
 }

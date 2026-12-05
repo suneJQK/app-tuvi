@@ -9,14 +9,9 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import android.os.Build
 import android.text.Layout
-import android.text.SpannableStringBuilder
-import android.text.Spanned
 import android.text.StaticLayout
 import android.text.TextPaint
 import android.text.TextUtils
-import android.text.style.AbsoluteSizeSpan
-import android.text.style.ForegroundColorSpan
-import android.text.style.StyleSpan
 import android.util.TypedValue
 import android.view.MotionEvent
 import android.view.View
@@ -51,37 +46,51 @@ class TranslationOverlayView(
     private var dirty = false
     private var selected: Item? = null
     private var detailLayout: StaticLayout? = null
+    private var originalLayout: StaticLayout? = null
     private var detailRect = RectF()
+    private var copyRect = RectF()
     private val loc = IntArray(2)
 
-    private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#F5202329") }
+    private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#F21E293B") }
     private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#994FC3F7")
+        color = Color.parseColor("#26FFFFFF")
         style = Paint.Style.STROKE
         strokeWidth = dp(1f)
     }
-    private val selectedBorder = Paint(borderPaint).apply {
-        color = Color.parseColor("#FFFFD54F")
+    private val selectedBorder = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.parseColor("#FF60A5FA")
+        style = Paint.Style.STROKE
         strokeWidth = dp(2f)
     }
-    private val textPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
-    private val morePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#FFFFD54F") }
-    private val hintPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+    private val textPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#FFF8FAFC") }
+    private val morePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#FF60A5FA") }
+
+    // Thẻ chi tiết
+    private val cardBg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#FA0F172A") }
+    private val cardBorder = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.parseColor("#405B8DEF")
+        style = Paint.Style.STROKE
+        strokeWidth = dp(1f)
+    }
+    private val dividerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#1FFFFFFF") }
+    private val labelPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.parseColor("#FF93C5FD")
+        textSize = sp(11f)
+        letterSpacing = 0.1f
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+    }
+    private val copyBg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#FF2563EB") }
+    private val copyText = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.WHITE
-        textSize = sp(12f)
+        textSize = sp(13f)
+        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         textAlign = Paint.Align.CENTER
     }
-    private val hintBg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#CC000000") }
-    private val cardBg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#FA15171C") }
-    private val cardBorder = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#FFFFD54F")
-        style = Paint.Style.STROKE
-        strokeWidth = dp(1.5f)
-    }
+    private val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#59000000") }
 
     private val pad = dp(3f)
     private val gap = dp(2f)
-    private val radius = dp(4f)
+    private val radius = dp(6f)
     private val minText = sp(8.5f)
     private val maxText = sp(20f)
     private val step = sp(0.5f)
@@ -90,6 +99,7 @@ class TranslationOverlayView(
         blocks = newBlocks
         selected = null
         detailLayout = null
+        originalLayout = null
         dirty = true
         invalidate()
     }
@@ -236,57 +246,79 @@ class TranslationOverlayView(
             item.layout.draw(canvas)
             canvas.restore()
             if (item.truncated) {
-                // chấm vàng nhỏ ở góc: chạm để xem đầy đủ
+                // chấm xanh nhỏ ở góc: bản dịch bị rút gọn, chạm để xem đầy đủ
                 canvas.drawCircle(item.rect.right - dp(3f), item.rect.top + dp(3f), dp(2.5f), morePaint)
             }
         }
         canvas.restore()
 
         drawDetailCard(canvas)
-
-        if (selected == null) {
-            val hint = if (items.isEmpty()) "Không tìm thấy chữ cần dịch · chạm để đóng"
-            else "Chạm bản dịch để xem đầy đủ · chạm chỗ trống để đóng"
-            val hw = hintPaint.measureText(hint) + dp(24f)
-            val cx = width / 2f
-            val bottom = height - dp(40f)
-            canvas.drawRoundRect(RectF(cx - hw / 2, bottom - dp(28f), cx + hw / 2, bottom), dp(14f), dp(14f), hintBg)
-            canvas.drawText(hint, cx, bottom - dp(9f), hintPaint)
-        }
     }
 
     private fun drawDetailCard(canvas: Canvas) {
         val item = selected ?: return
-        val margin = dp(12f)
-        val inner = dp(14f)
+        val margin = dp(14f)
+        val inner = dp(18f)
         val cardW = width - 2 * margin
+        val contentW = (cardW - 2 * inner).toInt()
+        val labelH = labelPaint.fontSpacing
+        val copyH = dp(40f)
         if (detailLayout == null) {
-            val sb = SpannableStringBuilder()
-            sb.append(item.block.translated)
-            sb.setSpan(AbsoluteSizeSpan(sp(17f).toInt()), 0, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-            sb.setSpan(StyleSpan(Typeface.BOLD), 0, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-            sb.append("\n\n")
-            val s = sb.length
-            sb.append(item.block.original)
-            sb.setSpan(AbsoluteSizeSpan(sp(14f).toInt()), s, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-            sb.setSpan(ForegroundColorSpan(Color.parseColor("#FFB0B6C0")), s, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-            val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; textSize = sp(15f) }
-            val lay = makeLayout(sb, (cardW - 2 * inner).toInt(), Int.MAX_VALUE, paint)
-            detailLayout = lay
-            val cardH = min(lay.height + 2 * inner, height * 0.6f)
-            // Đặt thẻ ở nửa màn hình không chứa đoạn được chọn
-            val itemCenterY = item.rect.centerY() - loc[1]
-            val top = if (itemCenterY > height / 2f) dp(48f) else height - cardH - dp(48f)
-            detailRect = RectF(margin, top, margin + cardW, top + cardH)
+            val tPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.WHITE
+                textSize = sp(18f)
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            }
+            val oPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.parseColor("#FFCBD5E1")
+                textSize = sp(14.5f)
+            }
+            detailLayout = makeLayout(item.block.translated, contentW, 12, tPaint)
+            originalLayout = makeLayout(item.block.original, contentW, 6, oPaint)
         }
-        val lay = detailLayout ?: return
-        canvas.drawRoundRect(detailRect, dp(14f), dp(14f), cardBg)
-        canvas.drawRoundRect(detailRect, dp(14f), dp(14f), cardBorder)
-        canvas.save()
-        canvas.clipRect(detailRect)
-        canvas.translate(detailRect.left + inner, detailRect.top + inner)
-        lay.draw(canvas)
-        canvas.restore()
+        val tl = detailLayout ?: return
+        val ol = originalLayout ?: return
+
+        val sectionGap = dp(14f)
+        val cardH = inner + labelH + dp(6f) + tl.height + sectionGap + dp(1f) + sectionGap +
+            labelH + dp(6f) + ol.height + dp(16f) + copyH + inner
+        // Đặt thẻ ở nửa màn hình không chứa đoạn được chọn
+        val itemCenterY = item.rect.centerY() - loc[1]
+        val top = if (itemCenterY > height / 2f) dp(56f) else height - cardH - dp(56f)
+        detailRect = RectF(margin, top, margin + cardW, top + cardH)
+
+        // Làm mờ nền phía sau, rồi vẽ bóng đổ + thẻ
+        canvas.drawColor(Color.parseColor("#59000000"))
+        canvas.drawRoundRect(RectF(detailRect).apply { offset(0f, dp(3f)) }, dp(22f), dp(22f), shadowPaint)
+        canvas.drawRoundRect(detailRect, dp(22f), dp(22f), cardBg)
+        canvas.drawRoundRect(detailRect, dp(22f), dp(22f), cardBorder)
+
+        val x = detailRect.left + inner
+        var y = detailRect.top + inner
+        canvas.drawText("BẢN DỊCH", x, y - labelPaint.ascent(), labelPaint)
+        y += labelH + dp(6f)
+        canvas.save(); canvas.translate(x, y); tl.draw(canvas); canvas.restore()
+        y += tl.height + sectionGap
+        canvas.drawRect(x, y, detailRect.right - inner, y + dp(1f), dividerPaint)
+        y += dp(1f) + sectionGap
+        canvas.drawText("VĂN BẢN GỐC", x, y - labelPaint.ascent(), labelPaint)
+        y += labelH + dp(6f)
+        canvas.save(); canvas.translate(x, y); ol.draw(canvas); canvas.restore()
+        y += ol.height + dp(16f)
+
+        // Nút "Sao chép"
+        val copyW = copyText.measureText("Sao chép bản dịch") + dp(36f)
+        copyRect = RectF(detailRect.right - inner - copyW, y, detailRect.right - inner, y + copyH)
+        canvas.drawRoundRect(copyRect, copyH / 2, copyH / 2, copyBg)
+        val ty = copyRect.centerY() - (copyText.descent() + copyText.ascent()) / 2
+        canvas.drawText("Sao chép bản dịch", copyRect.centerX(), ty, copyText)
+    }
+
+    private fun copySelected() {
+        val item = selected ?: return
+        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+        cm.setPrimaryClip(android.content.ClipData.newPlainText("translation", item.block.translated))
+        android.widget.Toast.makeText(context, "Đã sao chép bản dịch", android.widget.Toast.LENGTH_SHORT).show()
     }
 
     // ------------------------------------------------------------------ Chạm
@@ -298,10 +330,12 @@ class TranslationOverlayView(
         val sx = event.x + loc[0]
         val sy = event.y + loc[1]
         val hit = items.lastOrNull { it.rect.contains(sx, sy) }
+        val clear = { selected = null; detailLayout = null; originalLayout = null }
         when {
-            selected != null && detailRect.contains(event.x, event.y) -> { selected = null; detailLayout = null }
-            hit != null && hit !== selected -> { selected = hit; detailLayout = null }
-            selected != null -> { selected = null; detailLayout = null }
+            selected != null && copyRect.contains(event.x, event.y) -> copySelected()
+            selected != null && detailRect.contains(event.x, event.y) -> Unit
+            hit != null && hit !== selected -> { clear(); selected = hit }
+            selected != null -> clear()
             else -> { onDismiss(); return true }
         }
         invalidate()

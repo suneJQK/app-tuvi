@@ -1,76 +1,105 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginHorizontal="8dp"
+    android:layout_marginHorizontal="10dp"
     android:background="@drawable/bg_panel"
     android:orientation="vertical"
-    android:padding="8dp">
+    android:paddingHorizontal="14dp"
+    android:paddingBottom="12dp">
 
+    <!-- Vùng kéo thả -->
     <LinearLayout
         android:id="@+id/panelHeader"
         android:layout_width="match_parent"
-        android:layout_height="36dp"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingTop="8dp">
 
-        <TextView
-            android:id="@+id/panelStatus"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:paddingStart="4dp"
-            android:text="☰  Bản dịch trực tiếp"
-            android:textColor="#FF90CAF9"
-            android:textSize="13sp" />
-
-        <ImageButton
-            android:id="@+id/btnRefresh"
+        <View
             android:layout_width="36dp"
-            android:layout_height="36dp"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
-            android:contentDescription="Dịch lại ngay"
-            android:padding="7dp"
-            android:scaleType="fitCenter"
-            android:src="@drawable/ic_refresh" />
+            android:layout_height="4dp"
+            android:layout_gravity="center_horizontal"
+            android:background="@drawable/bg_panel_handle" />
 
-        <ImageButton
-            android:id="@+id/btnPause"
-            android:layout_width="36dp"
-            android:layout_height="36dp"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
-            android:contentDescription="Tạm dừng"
-            android:padding="7dp"
-            android:scaleType="fitCenter"
-            android:src="@drawable/ic_pause" />
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="44dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
 
-        <ImageButton
-            android:id="@+id/btnClose"
-            android:layout_width="36dp"
-            android:layout_height="36dp"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
-            android:contentDescription="Tắt dịch màn hình"
-            android:padding="7dp"
-            android:scaleType="fitCenter"
-            android:src="@drawable/ic_close" />
+            <View
+                android:id="@+id/panelLiveDot"
+                android:layout_width="8dp"
+                android:layout_height="8dp"
+                android:background="@drawable/dot_on" />
+
+            <TextView
+                android:id="@+id/panelStatus"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:fontFamily="sans-serif-medium"
+                android:maxLines="1"
+                android:text="Bản dịch trực tiếp"
+                android:textColor="#FFE2E8F0"
+                android:textSize="13sp" />
+
+            <ImageButton
+                android:id="@+id/btnRefresh"
+                android:layout_width="34dp"
+                android:layout_height="34dp"
+                android:layout_marginStart="6dp"
+                android:background="@drawable/bg_panel_button"
+                android:contentDescription="Dịch lại ngay"
+                android:padding="8dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_refresh"
+                android:tint="#FFE2E8F0" />
+
+            <ImageButton
+                android:id="@+id/btnPause"
+                android:layout_width="34dp"
+                android:layout_height="34dp"
+                android:layout_marginStart="6dp"
+                android:background="@drawable/bg_panel_button"
+                android:contentDescription="Tạm dừng"
+                android:padding="8dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_pause"
+                android:tint="#FFE2E8F0" />
+
+            <ImageButton
+                android:id="@+id/btnClose"
+                android:layout_width="34dp"
+                android:layout_height="34dp"
+                android:layout_marginStart="6dp"
+                android:background="@drawable/bg_panel_button"
+                android:contentDescription="Tắt dịch màn hình"
+                android:padding="8dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_close"
+                android:tint="#FFE2E8F0" />
+        </LinearLayout>
     </LinearLayout>
 
     <ScrollView
         android:id="@+id/panelScroll"
         android:layout_width="match_parent"
-        android:layout_height="170dp"
-        android:fadeScrollbars="false">
+        android:layout_height="160dp"
+        android:fadingEdgeLength="16dp"
+        android:requiresFadingEdge="vertical"
+        android:scrollbars="none">
 
         <TextView
             android:id="@+id/panelText"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:lineSpacingMultiplier="1.15"
-            android:padding="4dp"
+            android:lineSpacingMultiplier="1.2"
+            android:paddingVertical="2dp"
             android:text="Đang chờ nội dung trên màn hình…"
-            android:textColor="#FFFFFFFF"
-            android:textIsSelectable="false"
-            android:textSize="15sp" />
+            android:textColor="#FFF8FAFC"
+            android:textSize="15.5sp" />
     </ScrollView>
 </LinearLayout>

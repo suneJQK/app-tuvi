@@ -5,7 +5,6 @@ import android.content.Context
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Rect
-import android.graphics.Typeface
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -13,7 +12,6 @@ import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.style.ForegroundColorSpan
 import android.text.style.RelativeSizeSpan
-import android.text.style.StyleSpan
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.MotionEvent
@@ -242,12 +240,15 @@ class OverlayController(
     }
 
     fun setSubtitleStatus(text: String) {
-        panel?.findViewById<TextView>(R.id.panelStatus)?.text = "☰  $text"
+        panel?.findViewById<TextView>(R.id.panelStatus)?.text = text
     }
 
     fun setPaused(paused: Boolean) {
         panel?.findViewById<ImageButton>(R.id.btnPause)?.setImageResource(
             if (paused) R.drawable.ic_play else R.drawable.ic_pause
+        )
+        panel?.findViewById<View>(R.id.panelLiveDot)?.setBackgroundResource(
+            if (paused) R.drawable.dot_off else R.drawable.dot_on
         )
     }
 
@@ -259,16 +260,18 @@ class OverlayController(
         }
         val sb = SpannableStringBuilder()
         blocks.forEachIndexed { i, b ->
-            if (i > 0) sb.append("\n")
-            val start = sb.length
-            sb.append("• ").append(b.translated)
-            sb.setSpan(StyleSpan(Typeface.NORMAL), start, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            if (i > 0) {
+                val g = sb.length
+                sb.append("\n\n")
+                sb.setSpan(RelativeSizeSpan(0.45f), g, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
+            sb.append(b.translated)
             if (showOriginal) {
                 sb.append("\n")
                 val s = sb.length
-                sb.append("   ").append(b.original)
-                sb.setSpan(ForegroundColorSpan(Color.parseColor("#FF9E9E9E")), s, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                sb.setSpan(RelativeSizeSpan(0.82f), s, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                sb.append(b.original)
+                sb.setSpan(ForegroundColorSpan(Color.parseColor("#FF94A3B8")), s, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                sb.setSpan(RelativeSizeSpan(0.85f), s, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             }
         }
         tv.text = sb
