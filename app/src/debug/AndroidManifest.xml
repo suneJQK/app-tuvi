@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Màn hình mẫu tiếng Anh dùng cho kiểm thử tự động (không có biểu tượng ngoài launcher) -->
+        <activity
+            android:name=".TestTextActivity"
+            android:exported="true"
+            android:theme="@style/Theme.ScreenTranslator" />
+    </application>
+</manifest>
