@@ -54,8 +54,21 @@ adb exec-out screencap -p > $OUT/3_after_start.png
 echo "== tap bubble"
 adb shell input keyevent KEYCODE_HOME
 sleep 3
-tap_text "bubbleIcon|^Dịch màn hình$" || true
-sleep 10
+# Bong bóng nằm ở x=8dp, y=1/3 chiều cao màn hình, kích thước 56dp
+SIZE=$(adb shell wm size | grep -oE "[0-9]+x[0-9]+" | tail -1)
+DENS=$(adb shell wm density | grep -oE "[0-9]+" | tail -1)
+H=${SIZE#*x}
+BX=$(( (8 + 28) * DENS / 160 ))
+BY=$(( H / 3 + 28 * DENS / 160 ))
+echo "tap bubble at $BX $BY (size $SIZE density $DENS)"
+adb shell input tap $BX $BY
+sleep 20
+adb exec-out screencap -p > $OUT/4_translated.png
+adb shell dumpsys window windows | grep -E "Window\{.*screentranslator\}" > $OUT/overlay_windows.txt
+echo "overlay windows after tap: $(wc -l < $OUT/overlay_windows.txt)"
+# Chạm lần nữa để đóng bản dịch
+adb shell input tap $BX $BY
+sleep 3
 adb exec-out screencap -p > $OUT/4_translated.png
 
 adb logcat -d > $OUT/logcat.txt
