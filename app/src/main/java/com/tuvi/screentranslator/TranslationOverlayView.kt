@@ -104,6 +104,9 @@ class TranslationOverlayView(
             (loc[0] + width).toFloat(), (loc[1] + height).toFloat(),
         )
         val originals = blocks.map { RectF(it.screenRect).apply { inset(-pad, -pad) } }
+        // Chiều cao dòng OCR dao động theo chữ (có/không có g, p, y…). Các dòng có cỡ gần với
+        // trung vị được coi là cùng cỡ chữ → bản dịch có cỡ chữ đồng đều.
+        val median = blocks.map { it.lineHeight }.sorted().let { if (it.isEmpty()) 0f else it[it.size / 2] }
         val placed = ArrayList<RectF>()
 
         blocks.forEachIndexed { index, b ->
@@ -113,7 +116,8 @@ class TranslationOverlayView(
 
             val base = RectF(originals[index])
             base.intersect(screen)
-            val start = (b.lineHeight * 0.9f).coerceIn(minText, maxText)
+            val lh = if (median > 0 && b.lineHeight in (median * 0.7f)..(median * 1.35f)) median else b.lineHeight
+            val start = (lh * 0.85f).coerceIn(minText, maxText)
 
             // Vùng có thể nới: sang phải tới vật cản gần nhất / mép màn hình
             var maxRight = screen.right - gap
@@ -131,6 +135,8 @@ class TranslationOverlayView(
                 }
             }
             val tall = RectF(wide).apply { bottom = max(base.bottom, maxBottom) }
+            // Cao thêm tối đa ~40% một dòng (đủ chỗ cho dấu tiếng Việt) nếu bên dưới còn trống
+            val roomy = RectF(wide).apply { bottom = min(tall.bottom, base.bottom + lh * 0.4f) }
 
             // Với mỗi cỡ chữ (từ lớn đến nhỏ) thử: khung gốc → nới ngang → nới ngang + dọc.
             // Chọn cỡ lớn nhất đặt vừa → chữ dễ đọc, các bản dịch có cỡ chữ đồng đều hơn.
@@ -139,7 +145,7 @@ class TranslationOverlayView(
             var result: StaticLayout? = null
             var rect = RectF(base)
             val phases = arrayOf(
-                Pair(max(minText, start * 0.75f), arrayOf(base, wide)),
+                Pair(max(minText, start * 0.75f), arrayOf(base, wide, roomy)),
                 Pair(minText, arrayOf(base, wide, tall)),
             )
             search@ for ((floorSize, candidates) in phases) {

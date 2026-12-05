@@ -59,7 +59,9 @@ object SegmentBuilder {
         }
 
         // Thứ tự đọc: từ trên xuống, trái sang phải
-        return out.sortedWith(compareBy({ it.rect.top / max(1, (it.lineHeight * 0.6f).toInt()) }, { it.rect.left }))
+        val median = out.map { it.lineHeight }.sorted().let { if (it.isEmpty()) 1f else it[it.size / 2] }
+        val row = max(1, (median * 0.6f).toInt())
+        return out.sortedWith(compareBy({ it.rect.top / row }, { it.rect.left }))
     }
 
     /** Dòng [next] có phải phần tiếp theo (bị xuống dòng) của dòng [prev] không? */
