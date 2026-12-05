@@ -55,3 +55,59 @@ jobs:
             --target "${{ github.sha }}" \
             --title "Dịch Màn Hình – bản mới nhất" \
             --notes "APK tự động build từ nhánh ${{ github.ref_name }} (commit ${{ github.sha }}). Tải DichManHinh.apk bên dưới và cài đặt (cho phép cài từ nguồn không xác định)."
+
+  smoke-test:
+    # Chạy app trên máy ảo Android để phát hiện crash
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [34, 30]
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build APK (all ABIs for emulator)
+        run: |
+          for i in 1 2 3; do ./gradlew --no-daemon assembleDebug -PallAbis && break; sleep 45; done
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Run on emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: bash .github/scripts/smoke_test.sh
+
+      - name: Report crash
+        if: always()
+        run: |
+          if [ -f smoke/crash.txt ]; then
+            msg=$(head -60 smoke/crash.txt | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')
+            echo "::error title=Crash API ${{ matrix.api }}::${msg}"
+          fi
+          if [ -f smoke/logcat.txt ]; then
+            msg=$(grep -iE "screentranslator|ScreenCapturer|TranslatorEngine|MediaProjection|AndroidRuntime" smoke/logcat.txt | tail -40 | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')
+            echo "::notice title=Log API ${{ matrix.api }}::${msg}"
+          fi
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-api${{ matrix.api }}
+          path: smoke/

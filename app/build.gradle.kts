@@ -14,9 +14,12 @@ android {
         versionCode = 1
         versionName = "1.0"
 
-        // Chỉ giữ thư viện native cho chip ARM của điện thoại → APK nhẹ hơn nhiều
-        ndk {
-            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+        // Chỉ giữ thư viện native cho chip ARM của điện thoại → APK nhẹ hơn nhiều.
+        // Build kiểm thử trên máy ảo x86: ./gradlew assembleDebug -PallAbis
+        if (!project.hasProperty("allAbis")) {
+            ndk {
+                abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+            }
         }
     }
 

@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# Kiểm thử khói trên máy ảo: cài APK, mở app, bấm Bắt đầu, chấp nhận quyền ghi màn hình,
+# chạm bong bóng nổi – rồi kiểm tra logcat xem có crash không.
+set -u
+PKG=com.tuvi.screentranslator
+APK=app/build/outputs/apk/debug/app-debug.apk
+OUT=smoke
+mkdir -p $OUT
+
+adb wait-for-device
+adb logcat -c
+adb install -r -g "$APK" || { echo "install failed"; exit 1; }
+adb shell appops set $PKG SYSTEM_ALERT_WINDOW allow
+adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS 2>/dev/null || true
+
+tap_text() { # tap_text "<regex on text or resource-id>"
+  local pattern="$1"
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+  adb pull /sdcard/ui.xml $OUT/ui.xml >/dev/null 2>&1
+  local bounds
+  bounds=$(python3 - "$pattern" <<'PY'
+import re,sys
+pat=re.compile(sys.argv[1])
+xml=open('smoke/ui.xml',encoding='utf-8').read()
+for node in re.findall(r'<node [^>]*>', xml):
+    t=re.search(r' text="([^"]*)"',node).group(1)
+    rid=re.search(r'resource-id="([^"]*)"',node).group(1)
+    if pat.search(t) or pat.search(rid):
+        b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',node).groups()
+        x1,y1,x2,y2=map(int,b); print((x1+x2)//2,(y1+y2)//2); break
+PY
+)
+  if [ -n "$bounds" ]; then echo "tap '$pattern' at $bounds"; adb shell input tap $bounds; return 0; fi
+  echo "not found: $pattern"; return 1
+}
+
+echo "== launch"
+adb shell am start -W -n $PKG/.MainActivity
+sleep 6
+adb exec-out screencap -p > $OUT/1_main.png
+
+echo "== start"
+tap_text "Bắt đầu dịch màn hình|btnStart"
+sleep 4
+adb exec-out screencap -p > $OUT/2_consent.png
+# Hộp thoại hệ thống "Start recording or casting" – nút xác nhận
+tap_text "^(Start|Start now|Bắt đầu|Bắt đầu ngay)$|android:id/button1" || true
+sleep 6
+adb exec-out screencap -p > $OUT/3_after_start.png
+
+echo "== tap bubble"
+adb shell input keyevent KEYCODE_HOME
+sleep 3
+tap_text "Dịch màn hình$" || true
+sleep 10
+adb exec-out screencap -p > $OUT/4_translated.png
+
+adb logcat -d > $OUT/logcat.txt
+adb shell dumpsys activity services $PKG > $OUT/services.txt
+if grep -qE "FATAL EXCEPTION|ANR in $PKG" $OUT/logcat.txt; then
+  grep -A40 -E "FATAL EXCEPTION|ANR in" $OUT/logcat.txt > $OUT/crash.txt
+  echo "CRASH DETECTED"; cat $OUT/crash.txt
+  exit 1
+fi
+echo "No crash detected"
