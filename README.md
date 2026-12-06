@@ -55,7 +55,7 @@ app/src/main/java/com/tuvi/screentranslator/
 ├── ScreenCapturer.kt          # VirtualDisplay + ImageReader, chuyển khung hình thành Bitmap
 ├── TranslatorEngine.kt        # OCR + nhận diện ngôn ngữ + dịch (online/ngoại tuyến), có cache
 ├── SegmentBuilder.kt          # Tách kết quả OCR thành câu / đoạn có nghĩa
-├── OnlineTranslator.kt        # Dịch online qua Google Dịch
+├── OnlineTranslator.kt        # Google Dịch (translate_a/t, gửi nhiều đoạn một lần, nhiều máy chủ dự phòng)
 ├── OverlayController.kt       # Bong bóng nổi, lớp phủ bản dịch, khung phụ đề
 ├── TranslationOverlayView.kt  # View vẽ bản dịch đè lên vị trí chữ gốc (tự co giãn cỡ chữ)
 ├── Languages.kt               # Danh sách ngôn ngữ nguồn/đích
