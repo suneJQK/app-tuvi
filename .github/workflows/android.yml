@@ -9,6 +9,12 @@ permissions:
   contents: write
 
 jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: bash .github/scripts/probe_translate.sh
+
   build:
     runs-on: ubuntu-latest
     steps:
