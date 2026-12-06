@@ -9,12 +9,6 @@ permissions:
   contents: write
 
 jobs:
-  probe:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-      - run: bash .github/scripts/probe_translate.sh
-
   build:
     runs-on: ubuntu-latest
     steps:
@@ -146,7 +140,7 @@ jobs:
         if: always()
         run: |
           [ -f smoke/app_log.txt ] || exit 0
-          msg=$( (grep -E "TranslationOverlay|ScreenTranslateService|AndroidRuntime|System.err" smoke/app_log.txt | tail -12; cat smoke/overlay_detail.txt)  | cut -c1-600 | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')
+          msg=$( (grep -E "OnlineTranslator|online translation failed|TranslatorEngine.*online:|AndroidRuntime|System.err" smoke/app_log.txt | tail -12; cat smoke/overlay_detail.txt)  | cut -c1-600 | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')
           echo "::notice title=Translations ${{ matrix.api }}::${msg:-<empty app log>}"
 
       - uses: actions/upload-artifact@v4

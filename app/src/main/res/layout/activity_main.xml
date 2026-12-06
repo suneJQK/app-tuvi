@@ -504,6 +504,20 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:text="Dùng Google Dịch · tự chuyển ngoại tuyến khi mất mạng" />
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btnTestOnline"
+                                style="@style/Widget.Material3.Button.TextButton"
+                                android:layout_width="wrap_content"
+                                android:layout_height="36dp"
+                                android:layout_marginTop="2dp"
+                                android:insetTop="0dp"
+                                android:insetBottom="0dp"
+                                android:minHeight="36dp"
+                                android:paddingStart="0dp"
+                                android:paddingEnd="8dp"
+                                android:text="Kiểm tra kết nối"
+                                android:textSize="13sp" />
                         </LinearLayout>
 
                         <com.google.android.material.materialswitch.MaterialSwitch

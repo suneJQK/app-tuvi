@@ -102,6 +102,43 @@ class MainActivity : AppCompatActivity() {
         refreshModelStatus()
     }
 
+    /** Gửi thử một câu tới Google Dịch và báo kết quả (giúp người dùng tự chẩn đoán mạng). */
+    private fun testOnlineConnection() {
+        val btn = binding.btnTestOnline
+        btn.isEnabled = false
+        btn.text = "Đang kiểm tra…"
+        val sample = "Hello! Your translation service is working."
+        lifecycleScope.launch {
+            val t0 = System.currentTimeMillis()
+            val result = OnlineTranslator.translate(listOf(sample), null, prefs.targetCode)
+            val ms = System.currentTimeMillis() - t0
+            btn.isEnabled = true
+            btn.text = "Kiểm tra kết nối"
+            if (isFinishing) return@launch
+            if (result != null) {
+                MaterialAlertDialogBuilder(this@MainActivity)
+                    .setTitle("Google Dịch hoạt động tốt")
+                    .setMessage("Thời gian phản hồi: $ms ms\n\n“$sample”\n→ “${result.firstOrNull().orEmpty()}”")
+                    .setPositiveButton("OK", null)
+                    .show()
+            } else {
+                MaterialAlertDialogBuilder(this@MainActivity)
+                    .setTitle("Không kết nối được Google Dịch")
+                    .setMessage(
+                        "Lý do: ${OnlineTranslator.lastError ?: "không rõ"}\n\n" +
+                            "Bạn có thể thử:\n" +
+                            "• Kiểm tra Wi-Fi / dữ liệu di động\n" +
+                            "• Tắt VPN, DNS riêng hoặc ứng dụng chặn quảng cáo\n" +
+                            "• Đổi sang mạng khác rồi thử lại\n\n" +
+                            "Trong lúc đó ứng dụng sẽ tự dùng gói dịch ngoại tuyến."
+                    )
+                    .setPositiveButton("Thử lại") { _, _ -> testOnlineConnection() }
+                    .setNegativeButton("Đóng", null)
+                    .show()
+            }
+        }
+    }
+
     override fun onDestroy() {
         engine.close()
         super.onDestroy()
@@ -174,6 +211,7 @@ class MainActivity : AppCompatActivity() {
         binding.switchOnline.isChecked = prefs.onlineTranslate
         binding.switchOnline.setOnCheckedChangeListener { _, checked -> prefs.onlineTranslate = checked }
         binding.rowOnline.setOnClickListener { binding.switchOnline.toggle() }
+        binding.btnTestOnline.setOnClickListener { testOnlineConnection() }
 
         binding.switchOriginal.isChecked = prefs.showOriginal
         binding.switchOriginal.setOnCheckedChangeListener { _, checked -> prefs.showOriginal = checked }

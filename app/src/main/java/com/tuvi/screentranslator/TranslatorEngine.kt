@@ -45,6 +45,8 @@ class TranslatorEngine {
     private val cache = LruCache<String, String>(800)
     private val readyPairs = HashSet<String>()
     private var lastOfflineNotice = 0L
+    private var onlineRetryAt = 0L
+    private var onlineFailures = 0
     private val modelManager = RemoteModelManager.getInstance()
     private val languageId = LanguageIdentification.getClient(
         LanguageIdentificationOptions.Builder().setConfidenceThreshold(0.45f).build()
@@ -77,13 +79,21 @@ class TranslatorEngine {
             segments.take(12).joinToString(" | ") { it.text })
         if (segments.isEmpty()) return emptyList()
 
-        if (online) {
-            translateOnline(segments, source.code, targetCode)?.let { return it }
-            Log.w(TAG, "online translation failed -> offline")
-            val now = System.currentTimeMillis()
+        val now = System.currentTimeMillis()
+        // Sau khi lỗi, tạm nghỉ dịch online một lúc để không làm chậm mỗi lần quét
+        if (online && now >= onlineRetryAt) {
+            translateOnline(segments, source.code, targetCode)?.let {
+                if (onlineFailures > 0) onStatus?.invoke("Đã kết nối lại Google Dịch")
+                onlineFailures = 0
+                return it
+            }
+            onlineFailures++
+            onlineRetryAt = now + minOf(60_000L, 5_000L * onlineFailures)
+            val reason = OnlineTranslator.lastError ?: "lỗi không xác định"
+            Log.w(TAG, "online translation failed ($reason) -> offline")
             if (now - lastOfflineNotice > 60_000) {
                 lastOfflineNotice = now
-                onStatus?.invoke("Không kết nối được Google Dịch – đang dùng dịch ngoại tuyến")
+                onStatus?.invoke("Không dùng được Google Dịch: $reason. Tạm dịch ngoại tuyến.")
             }
         }
         return translateOffline(segments, source, targetCode)
