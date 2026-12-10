@@ -16,6 +16,9 @@ mạng xã hội, ứng dụng nước ngoài…) bằng chức năng **ghi màn
 | 🫧 Bong bóng nổi | Kéo thả, chạm để dịch, nhấn giữ để mở cài đặt |
 | 🪟 Chế độ **Lớp phủ** | Chạm bong bóng → bản dịch đè lên đúng vị trí chữ gốc, không chồng lấn nhau, cỡ chữ đồng đều. Chạm 1 bản dịch để xem đầy đủ kèm câu gốc, chạm chỗ trống để đóng |
 | 💬 Chế độ **Phụ đề trực tiếp** | Tự quét màn hình liên tục (0.5–5 giây/lần), chỉ dịch lại khi nội dung thay đổi, hiện bản dịch trong khung nổi kéo được (tạm dừng / dịch lại / tắt) |
+| 🈶 Tự nhận diện hệ chữ | Chế độ "Tự động nhận diện" dò song song chữ Latin / Trung / Nhật / Hàn và chọn bộ OCR phù hợp |
+| 🌍 59 ngôn ngữ đích | Hộp chọn ngôn ngữ có tìm kiếm (gõ không dấu, tên tiếng Anh hoặc mã), nhóm "Phổ biến" |
+| 🎨 Tuỳ chỉnh hiển thị | Cỡ chữ 80–150%, độ đậm nền 40–100%, nền tối / sáng – có khung xem trước trực tiếp |
 | 🔄 Xoay màn hình | Tự đổi kích thước vùng chụp khi xoay ngang/dọc |
 
 Ngôn ngữ đích mặc định: **Tiếng Việt**.
@@ -58,7 +61,9 @@ app/src/main/java/com/tuvi/screentranslator/
 ├── OnlineTranslator.kt        # Google Dịch (translate_a/t, gửi nhiều đoạn một lần, nhiều máy chủ dự phòng)
 ├── OverlayController.kt       # Bong bóng nổi, lớp phủ bản dịch, khung phụ đề
 ├── TranslationOverlayView.kt  # View vẽ bản dịch đè lên vị trí chữ gốc (tự co giãn cỡ chữ)
-├── Languages.kt               # Danh sách ngôn ngữ nguồn/đích
+├── Languages.kt               # Danh sách ngôn ngữ nguồn/đích (59 ngôn ngữ ML Kit), tìm kiếm không dấu
+├── LanguagePicker.kt          # Hộp thoại chọn ngôn ngữ có tìm kiếm
+├── OverlayStyle.kt            # Kiểu hiển thị bản dịch (cỡ chữ, độ đậm nền, sáng/tối)
 └── Prefs.kt                   # Lưu cài đặt
 ```
 
