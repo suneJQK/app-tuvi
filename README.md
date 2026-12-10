@@ -26,7 +26,8 @@ Ngôn ngữ đích mặc định: **Tiếng Việt**.
 ## Cách dùng
 
 1. Cài APK, mở ứng dụng **Dịch Màn Hình**.
-2. Chọn ngôn ngữ nguồn (hoặc *Tự động*) và ngôn ngữ đích, chọn chế độ hiển thị.
+2. Chọn ngôn ngữ nguồn (để *Tự động nhận diện* nếu không chắc) và ngôn ngữ đích – gõ tên để tìm nhanh, chọn chế độ hiển thị.
+   Tuỳ chỉnh cỡ chữ, độ đậm nền, nền tối/sáng trong mục **Hiển thị bản dịch** (có xem trước).
 3. Cấp quyền **Hiển thị trên ứng dụng khác**.
 4. Bấm **Bắt đầu dịch màn hình** → khi Android hỏi quyền ghi / truyền màn hình, chọn **Toàn bộ màn hình**.
 5. Mở ứng dụng cần dịch và chạm bong bóng nổi.
