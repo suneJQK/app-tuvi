@@ -72,9 +72,10 @@ class OverlayController(
     fun showBubble() {
         if (bubble != null) return
         val view = inflater.inflate(R.layout.overlay_bubble, null)
+        // Kích thước cố định: khi thêm thẳng vào WindowManager, layout_width/height trong XML bị bỏ qua
         val params = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.WRAP_CONTENT,
+            dp(BUBBLE_SIZE_DP),
+            dp(BUBBLE_SIZE_DP + 2),
             windowType,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
@@ -359,4 +360,9 @@ class OverlayController(
     }
 
     private fun dp(v: Int) = (v * context.resources.displayMetrics.density).toInt()
+
+    companion object {
+        /** Đường kính bong bóng nổi (dp) – vùng chạm đủ lớn theo khuyến nghị (≥ 48dp). */
+        const val BUBBLE_SIZE_DP = 56
+    }
 }
