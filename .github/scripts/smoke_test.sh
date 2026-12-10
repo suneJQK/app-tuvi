@@ -53,10 +53,11 @@ echo "== language picker"
 tap_text "id/targetBox$" && sleep 4
 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml $OUT/picker.xml >/dev/null 2>&1
 echo "picker rows: $(grep -o 'resource-id="[^"]*langName"' $OUT/picker.xml | wc -l)"
+echo "picker ime shown: $(adb shell dumpsys input_method | grep -m1 -oE 'mInputShown=[a-z]+')"
+adb exec-out screencap -p > $OUT/1c_picker.png
 tap_text "id/searchInput$" && sleep 1 && adb shell input text "duc" && sleep 2
 adb shell input keyevent KEYCODE_BACK
 sleep 2
-adb exec-out screencap -p > $OUT/1c_picker.png
 echo "filtered: $(adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb shell cat /sdcard/ui.xml | grep -oE 'text="Tiếng [^"]*"' | head -5 | tr '\n' ' ')"
 adb shell input keyevent KEYCODE_BACK
 sleep 1

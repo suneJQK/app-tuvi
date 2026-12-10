@@ -128,9 +128,13 @@ object LanguagePicker {
             override fun afterTextChanged(s: Editable?) = rebuild(s?.toString().orEmpty())
         })
 
+        // Không tự bật bàn phím khi mở; bàn phím chỉ hiện khi người dùng chạm ô tìm kiếm
+        dialog.window?.setSoftInputMode(
+            WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN or
+                WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+        )
         dialog.show()
-        // Không tự bật bàn phím; cho phép bàn phím đẩy nội dung khi người dùng chạm ô tìm kiếm
-        dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        list.requestFocus()
         // Cuộn tới ngôn ngữ đang chọn
         val pos = rows.indexOfFirst { it is Row.Item && it.option.code == selected }
         if (pos > 3) list.setSelection(pos - 2)
