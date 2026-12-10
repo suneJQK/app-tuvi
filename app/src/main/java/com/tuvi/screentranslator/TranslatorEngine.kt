@@ -22,8 +22,6 @@ import com.google.mlkit.vision.text.devanagari.DevanagariTextRecognizerOptions
 import com.google.mlkit.vision.text.japanese.JapaneseTextRecognizerOptions
 import com.google.mlkit.vision.text.korean.KoreanTextRecognizerOptions
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.tasks.await
 
 /** Một khối chữ trên màn hình kèm bản dịch. [screenRect] tính theo toạ độ màn hình thật. */
@@ -77,7 +75,7 @@ class TranslatorEngine {
 
     /**
      * OCR theo ngôn ngữ nguồn. Ở chế độ Tự động, chạy song song các bộ OCR Latin / Trung / Nhật / Hàn
-     * rồi chọn hệ chữ có nhiều ký tự đặc trưng nhất. Kết quả được ghi nhớ ~10 giây
+     * rồi chọn hệ chữ có nhiều ký tự đặc trưng nhất. Kết quả được ghi nhớ ~30 giây
      * (chế độ phụ đề quét liên tục, không cần dò lại mỗi lần) trừ khi [forceDetect].
      */
     suspend fun recognizeFor(bitmap: Bitmap, source: SourceLanguage, forceDetect: Boolean): Pair<Text, Script> {
@@ -86,30 +84,28 @@ class TranslatorEngine {
         if (!forceDetect && now - autoScriptAt < AUTO_SCRIPT_TTL) {
             return recognize(bitmap, autoScript) to autoScript
         }
-        // Bộ Latin chạy trên ảnh đầy đủ; 3 bộ Trung/Nhật/Hàn chỉ "dò" trên ảnh thu nhỏ 1/2
-        // (chữ CJK to, vuông nên vẫn đọc được) → nhanh hơn nhiều so với chạy cả 4 ở độ phân giải đầy đủ.
+        // Bộ Latin chạy trên ảnh đầy đủ; bộ Nhật và Hàn chỉ "dò" lần lượt trên ảnh thu nhỏ 1/2
+        // (chữ CJK to, vuông nên vẫn đọc được). Bộ Nhật đọc được cả Kanji = chữ Hán → nhận ra
+        // luôn tiếng Trung. Chạy lần lượt + giải phóng bộ không dùng để tiết kiệm RAM.
+        val latin = recognize(bitmap, Script.LATIN)
         val probe = Bitmap.createScaledBitmap(bitmap, maxOf(1, bitmap.width / 2), maxOf(1, bitmap.height / 2), true)
-        val (latin, probes) = try {
-            coroutineScope {
-                val l = async { recognize(bitmap, Script.LATIN) }
-                val p = listOf(Script.CHINESE, Script.JAPANESE, Script.KOREAN)
-                    .associateWith { sc -> async { runCatching { recognize(probe, sc) }.getOrNull() } }
-                l.await() to p.mapValues { it.value.await() }
-            }
-        } finally {
-            probe.recycle()
+        val ja = runCatching { recognize(probe, Script.JAPANESE) }.getOrNull()
+        val ko = runCatching { recognize(probe, Script.KOREAN) }.getOrNull()
+        probe.recycle()
+        val kana = ja?.text?.count { it in '\u3040'..'\u30FF' } ?: 0
+        val han = ja?.text?.count { it in '\u4E00'..'\u9FFF' || it in '\u3400'..'\u4DBF' } ?: 0
+        val hangul = ko?.text?.count { it in '\uAC00'..'\uD7A3' || it in '\u1100'..'\u11FF' || it in '\u3130'..'\u318F' } ?: 0
+        // Mỗi bộ OCR có thể "đọc nhầm" vài ký tự của hệ chữ khác → so sánh tương đối
+        val chosen = when {
+            hangul >= MIN_NATIVE && hangul >= (kana + han) * 0.8f -> Script.KOREAN
+            kana >= MIN_NATIVE && kana >= (kana + han) * 0.15f -> Script.JAPANESE
+            han >= MIN_NATIVE -> Script.CHINESE
+            else -> Script.LATIN
         }
-        val hangul = probes[Script.KOREAN]?.text?.count { it in '\uAC00'..'\uD7A3' || it in '\u1100'..'\u11FF' || it in '\u3130'..'\u318F' } ?: 0
-        val kana = probes[Script.JAPANESE]?.text?.count { it in '\u3040'..'\u30FF' } ?: 0
-        val han = probes[Script.CHINESE]?.text?.count { it in '\u4E00'..'\u9FFF' || it in '\u3400'..'\u4DBF' } ?: 0
-        // Mỗi bộ OCR có thể "đọc nhầm" vài ký tự của hệ chữ khác → chọn hệ chữ có điểm cao nhất
-        val scores = mapOf(
-            Script.KOREAN to hangul.toFloat(),
-            Script.JAPANESE to kana.toFloat(),
-            Script.CHINESE to han * 0.8f,
-        )
-        val best = scores.maxByOrNull { it.value }!!
-        val chosen = if (best.value >= MIN_NATIVE) best.key else Script.LATIN
+        // Giải phóng các bộ OCR CJK không dùng tới
+        for (sc in listOf(Script.CHINESE, Script.JAPANESE, Script.KOREAN)) {
+            if (sc != chosen) recognizers.remove(sc)?.close()
+        }
         Log.i(TAG, "auto script: hangul=$hangul kana=$kana han=$han -> $chosen")
         autoScript = chosen
         autoScriptAt = now
@@ -272,7 +268,7 @@ class TranslatorEngine {
 
     companion object {
         private const val TAG = "TranslatorEngine"
-        private const val AUTO_SCRIPT_TTL = 10_000L
+        private const val AUTO_SCRIPT_TTL = 30_000L
         private const val MIN_NATIVE = 3
     }
 }

@@ -37,8 +37,6 @@
         android:layout_marginTop="8dp"
         android:divider="@null"
         android:dividerHeight="0dp"
-        android:fadingEdgeLength="24dp"
-        android:requiresFadingEdge="vertical"
         android:scrollbarStyle="outsideOverlay" />
 
     <TextView

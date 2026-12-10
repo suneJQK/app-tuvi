@@ -103,7 +103,7 @@ jobs:
             echo "::error title=Crash API ${{ matrix.api }}::${msg}"
           fi
           if [ -f smoke/steps.txt ]; then
-            msg=$(grep -E "^==|tap|not found|overlay windows|waited|picker|filtered|CRASH|No crash" smoke/steps.txt | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')
+            msg=$(grep -E "^==|tap|not found|overlay windows|waited|picker|filtered|app pid|mem:|kill:|CRASH|No crash" smoke/steps.txt | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')
             echo "::notice title=Steps API ${{ matrix.api }}::${msg}"
           fi
           if [ -f smoke/windows.txt ]; then
@@ -133,8 +133,13 @@ jobs:
         if: always() && matrix.api == 34
         run: |
           [ -f smoke/1b_scrolled.png ] && python3 .github/scripts/export_shot.py smoke/1b_scrolled.png ${{ matrix.api }}m
-          [ -f smoke/1c_picker.png ] && python3 .github/scripts/export_shot.py smoke/1c_picker.png ${{ matrix.api }}p
           true
+
+      - name: Export picker screenshot (annotation)
+        if: always()
+        run: |
+          [ -f smoke/1c_picker.png ] || exit 0
+          python3 .github/scripts/export_shot.py smoke/1c_picker.png ${{ matrix.api }}p
 
       - name: Export detail screenshot (annotation)
         if: always() && matrix.api == 30
