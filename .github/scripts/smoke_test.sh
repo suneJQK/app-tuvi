@@ -44,12 +44,29 @@ PY
   echo "not found: $pattern"; return 1
 }
 
+# Đóng hộp thoại "… isn't responding" của hệ thống (máy ảo chậm) nếu có
+dismiss_anr() {
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+  local b
+  b=$(adb shell cat /sdcard/ui.xml 2>/dev/null | python3 -c "
+import re,sys
+x=sys.stdin.read()
+if 'responding' in x:
+    for n in re.findall(r'<node [^>]*>', x):
+        if re.search(r'text=\"(Wait|Đợi)\"', n) or 'aerr_wait' in n:
+            a=list(map(int,re.search(r'bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"',n).groups()))
+            print((a[0]+a[2])//2,(a[1]+a[3])//2); break
+")
+  if [ -n "$b" ]; then echo "dismissed system ANR dialog"; adb shell input tap $b; sleep 2; fi
+}
+
 echo "== launch"
 adb shell am start -W -n $PKG/.MainActivity
 sleep 6
 adb exec-out screencap -p > $OUT/1_main.png
 
 echo "== language picker"
+dismiss_anr
 tap_text "id/targetBox$" && sleep 4
 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml $OUT/picker.xml >/dev/null 2>&1
 echo "picker rows: $(grep -o 'resource-id="[^"]*langName"' $OUT/picker.xml | wc -l)"
@@ -70,6 +87,7 @@ sleep 2
 adb exec-out screencap -p > $OUT/1b_scrolled.png
 
 echo "== start"
+dismiss_anr
 adb shell input swipe 500 1800 500 300 300
 sleep 2
 tap_text "id/btnStart$"
@@ -81,6 +99,7 @@ sleep 6
 adb exec-out screencap -p > $OUT/3_after_start.png
 
 echo "== open English test screen and tap bubble"
+dismiss_anr
 adb shell am start -n $PKG/.TestTextActivity
 sleep 5
 adb exec-out screencap -p > $OUT/3b_test_screen.png
