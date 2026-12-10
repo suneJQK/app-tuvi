@@ -197,6 +197,37 @@ test("tài liệu an sao: mọi sao trên lá số đều có cách an kèm ví 
   assert.ok(index.includes("Tài liệu an sao") && index.includes('data-an-sao="Lộc tồn"'));
 });
 
+test("Cân lương theo xưng cốt: cộng Năm+Tháng+Ngày+Giờ, khớp ví dụ 2/12 âm 1910 giờ Ngọ = 3 lạng 4 chỉ", () => {
+  const b = { ten: "", ngay: 2, thang: 12, nam: 1910, gio_sinh: "Ngọ", gioi_tinh: "Nam", duong_lich: false, time_zone: 7 };
+  const r = engine.tinhLaSo({ ...b, nam_xem: 2026, thang_xem: 12, ngay_xem: 1, gio_xem: 7 });
+  assert.equal(r.summary.can_chi_nam, "Canh Tuất");
+  assert.equal(r.can_luong.text, "3 lạng 4 chỉ");
+  assert.equal(r.can_luong.chi, 34);
+  assert.deepEqual(r.can_luong.parts.map((x) => x.chi), [9, 5, 10, 10]);
+  assert.equal(r.summary.can_luong, "3 lạng 4 chỉ");
+  // đổi giờ sinh -> cân lượng giờ đổi theo
+  const r2 = engine.tinhLaSo({ ...b, gio_sinh: "Tý", nam_xem: 2026, thang_xem: 12, ngay_xem: 1, gio_xem: 7 });
+  assert.equal(r2.can_luong.chi, 9 + 5 + 10 + 16);
+  // Can Chi năm + tứ trụ
+  assert.equal(r.bat_tu.nam, "Canh Tuất");
+  assert.ok(r.bat_tu.ngay && r.bat_tu.gio.endsWith("Ngọ"));
+});
+
+test("Lai nhân cung: đếm từ cung Mệnh theo giờ sinh, đúng chiều âm dương nam nữ", () => {
+  const nam = engine.tinhLaSo({ ...BIRTH, nam_xem: 2026, thang_xem: 11, ngay_xem: 24, gio_xem: 5 });
+  const nu = engine.tinhLaSo({ ...BIRTH, gioi_tinh: "Nữ", nam_xem: 2026, thang_xem: 11, ngay_xem: 24, gio_xem: 5 });
+  assert.ok(nam.lai_nhan.cung && nam.summary.lai_nhan_cung === nam.lai_nhan.cung);
+  assert.equal(nam.lai_nhan.gio, "Ngọ");
+  assert.ok(nam.lai_nhan.chieu === "thuận" || nam.lai_nhan.chieu === "nghịch");
+  // cùng giờ sinh nhưng khác giới tính -> chiều đếm ngược nhau
+  assert.notEqual(nam.lai_nhan.chieu, nu.lai_nhan.chieu);
+  const menh = nam.palaces.find((p) => p.cung === "Mệnh");
+  const target = nam.palaces.find((p) => p.cung === nam.lai_nhan.cung);
+  const buoc = (Number(target.cung_so) - Number(menh.cung_so) + 12) % 12;
+  const expect = (7 - 1) % 12;   // giờ Ngọ = canh 7 => 6 cung từ Mệnh
+  assert.ok(buoc === expect || buoc === (12 - expect) % 12, `bước ${buoc} không khớp giờ Ngọ`);
+});
+
 test("đầu vào sai báo lỗi tiếng Việt", () => {
   assert.throws(() => engine.tinhLaSo({ ...BIRTH, ngay: 31, thang: 2, ...VIEW }), /Ngày sinh không hợp lệ/);
   assert.throws(() => engine.tinhLaSo({ ...BIRTH, gio_sinh: "Xyz", ...VIEW }), /gio_sinh/);
@@ -214,7 +245,7 @@ test("các hàm render chạy trên kết quả thật và có escape HTML", () 
     R.renderSummary(r), R.renderBoard(r, "Mệnh"), R.renderPalaceDetail(r, "Mệnh"),
     R.renderHanCards(r), R.renderVanTable(r), R.renderCach(r), R.renderSao(r, "tử"),
     R.renderHanStrip(r), R.renderHanGio(r), R.renderCachTinh(r), R.renderLichThang(r),
-    R.renderAnSaoIndex(r), R.renderAnSaoDetail(r, "Tử vi"),
+    R.renderAnSaoIndex(r), R.renderAnSaoDetail(r, "Tử vi"), R.renderCanLuong(r),
   ].join("\n");
   assert.ok(html.length > 2000);
   assert.ok(!html.includes("<img src=x"), "tên người dùng phải được escape");

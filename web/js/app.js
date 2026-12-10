@@ -2,7 +2,7 @@
 import { createEngine } from "./engine.js";
 import {
   CHI, GIO_LABEL, esc, renderBoard, renderCach, renderCachTinh, renderHanCards, renderHanGio,
-  renderAnSaoDetail, renderAnSaoIndex, renderBoardLegend, renderHanStrip, renderLichThang, renderLuuBang,
+  renderAnSaoDetail, renderAnSaoIndex, renderBoardLegend, renderCanLuong, renderHanStrip, renderLichThang, renderLuuBang,
   renderProfiles, renderSao,
   renderVanTable,
 } from "./render.js";
@@ -173,6 +173,7 @@ function renderAll() {
   $("#board").innerHTML = renderBoard(r, state.selected);
   drawRelations(state.selected);
   $("#board-legend").innerHTML = renderBoardLegend();
+  $("#can-luong-slot").innerHTML = renderCanLuong(r);
   $("#han-strip-slot").innerHTML = renderHanStrip(r);
 
   $("#v-date").value = isoDate(state.view.nam_xem, state.view.thang_xem, state.view.ngay_xem);
@@ -467,6 +468,14 @@ function bindEvents() {
 
   window.addEventListener("resize", () => drawRelations(state.selected));
   $("#board").addEventListener("click", (ev) => {
+    if (ev.target.closest("[data-can-luong]")) {
+      const box = $("#can-luong-slot .cl-card");
+      if (box) {
+        box.open = true;
+        box.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+      return;
+    }
     if (ev.target.closest("[data-close]")) { selectPalace(state.selected); return; }
     const cell = ev.target.closest(".cell");
     if (cell) selectPalace(cell.dataset.cung);

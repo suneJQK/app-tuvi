@@ -568,3 +568,26 @@ tr.current td:first-child { border-left: 3px solid var(--gold); }
 /* Chọn giờ xem nhanh trong thẻ Hạn giờ */
 .gio-pick { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 12px; color: var(--muted); }
 .gio-pick select { flex: 1; min-width: 0; }
+
+/* Cân lương (xưng cốt) + Lai nhân cung */
+.cl-card { padding: 10px 12px; }
+.cl-card > summary { cursor: pointer; color: var(--gold); font-weight: 700; font-size: 13px; list-style: none; }
+.cl-card > summary::-webkit-details-marker { display: none; }
+.cl-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 8px; }
+.cl-head { font-size: 13px; color: var(--text); margin-bottom: 4px; }
+.cl-head b { color: var(--gold); font-size: 14px; }
+.cl-table { width: 100%; min-width: 0; border-collapse: collapse; font-size: 12px; }
+.cl-table th { text-align: left; color: var(--muted); font-weight: 400; padding: 3px 6px 3px 0; width: 26%; }
+.cl-table td { padding: 3px 0; color: #e8dfc8; }
+.cl-table td.cl-chi { text-align: right; color: var(--gold); white-space: nowrap; }
+.cl-table tr.cl-total th, .cl-table tr.cl-total td { border-top: 1px solid var(--line); font-weight: 700; color: #fff3d6; }
+.cl-note { font-size: 12px; color: var(--muted); line-height: 1.5; margin: 0 0 4px; }
+.ci-battu { display: flex; gap: 4px 8px; flex-wrap: wrap; }
+.ci-battu span { font-size: 11.5px; background: #f0ead8; border: 1px solid #ded5bd; border-radius: 4px; padding: 0 4px; color: #1c1c1c; white-space: nowrap; }
+.ci-canluong { font-weight: 700; color: #7a1f1f; }
+.ci-table .link-btn { color: #8a6a1e; font-size: 10.5px; margin-left: 4px; }
+@media (max-width: 640px) {
+  .cl-grid { grid-template-columns: 1fr; gap: 8px; }
+  .cl-table { font-size: 11px; }
+  .ci-battu span { font-size: 10px; }
+}

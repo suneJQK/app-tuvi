@@ -210,7 +210,11 @@ export function renderSummaryCenter(result) {
         <tr><th>Năm xem</th><td>${esc(namXem)}${v.year ? `, ${esc(result.van?.tuoi ?? "")} tuổi` : ""}</td></tr>
         ${row("Âm dương", s.am_duong_nam_sinh)}
         <tr><th>Bản mệnh</th><td>${esc(s.ban_menh)} <span class="ci-sub">(${esc(s.ten_cuc)})</span></td></tr>
-        ${row("Cân lương", s.can_luong)}
+        <tr><th>Tứ trụ</th><td class="ci-battu">${
+          ["nam", "thang", "ngay", "gio"].map((k) => `<span>${esc(result.bat_tu?.[k] || "—")}</span>`).join("")
+        }</td></tr>
+        <tr><th>Cân lương</th><td><span class="ci-canluong">${esc(s.can_luong)}</span>
+          <button type="button" class="link-btn" data-can-luong="1">chi tiết</button></td></tr>
         ${row("Chủ mệnh", s.menh_chu)}
         ${row("Chủ thân", s.than_chu)}
         ${row("Lai nhân cung", s.lai_nhan_cung)}
@@ -223,6 +227,32 @@ export function renderSummaryCenter(result) {
       <div class="ci-legend">${NGU_HANH_CHIP.map(([label, cls]) => `<span><i class="sq ${ELEMENT_CLASS[label]}"></i>${esc(label)}</span>`).join("")}</div>
       <div class="ci-hint">Chạm một cung để xem đầy đủ sao · ${esc(s.so_sao)} sao · ${esc(s.so_cach_cuc)} Cách cục</div>
     </div>`;
+}
+
+/** Bảng cân lượng (xưng cốt) và Lai nhân cung — hiển thị dưới bàn số. */
+export function renderCanLuong(result) {
+  const cl = result.can_luong;
+  const ln = result.lai_nhan;
+  if (!cl && !ln) return "";
+  const parts = cl?.parts || [];
+  const rows = parts.map((p) => `<tr><th>${esc(p.nhan)}</th><td>${esc(p.gia_tri)}</td><td class="cl-chi">${(p.chi / 10).toFixed(1).replace(".", ",")} chỉ</td></tr>`).join("");
+  const total = cl ? `<tr class="cl-total"><th>Tổng</th><td>${cl.lang ? `${cl.lang} lạng ` : ""}${cl.chi % 10} chỉ</td><td class="cl-chi">${(cl.chi / 10).toFixed(1).replace(".", ",")} chỉ</td></tr>` : "";
+  return `<details class="card cl-card" open>
+      <summary>Cân lương (xưng cốt) · Lai nhân cung</summary>
+      <div class="cl-grid">
+        <div>
+          <div class="cl-head">Cân lương: <b>${esc(cl?.text || "—")}</b></div>
+          <table class="cl-table"><thead><tr><th>Phần</th><th>Giá trị</th><th>Chỉ</th></tr></thead>
+            <tbody>${rows}${total}</tbody></table>
+          <p class="hint">Cân lương = cân lượng Năm (Can Chi) + Tháng (âm) + Ngày (âm) + Giờ (Chi giờ); 10 chỉ = 1 lạng.</p>
+        </div>
+        <div>
+          <div class="cl-head">Lai nhân cung: <b>${esc(ln?.cung || "—")}</b> ${ln?.dia_chi ? `<span class="muted">(${esc(ln.dia_chi)})</span>` : ""}</div>
+          <p class="cl-note">${esc(ln?.phuong_phap || "")}</p>
+          <p class="cl-note">Giờ sinh ${esc(ln?.gio || "—")} · đếm ${esc(ln?.chieu || "—")} từ cung Mệnh.</p>
+        </div>
+      </div>
+    </details>`;
 }
 
 /** Chú giải Tràng sinh / Miếu-Vượng-Đắc-Bình-Hãm (đặt dưới bàn số). */

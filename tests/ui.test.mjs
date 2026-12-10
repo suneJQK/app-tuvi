@@ -133,6 +133,18 @@ test("lịch tháng chọn ngày hạn hoạt động", async () => {
   assert.equal($("#v-date").value, iso);
 });
 
+test("ô giữa lá số có Tứ trụ, Cân lương và bảng cân lượng + Lai nhân cung dưới bàn số", async () => {
+  const center = $("#board .center").textContent;
+  assert.ok(center.includes("Tứ trụ"), "phải hiển thị Tứ trụ");
+  assert.ok(center.includes("Cân lương") && center.includes("lạng"), "phải hiển thị cân lương dạng x lạng y chỉ");
+  assert.ok(center.includes("Lai nhân cung") || center.includes("Mệnh / Thân"), "ô giữa có thông tin lá số");
+  const cl = $("#can-luong-slot");
+  assert.ok(cl.textContent.includes("Cân lương (xưng cốt)"));
+  assert.ok(cl.innerHTML.includes("Lai nhân cung"));
+  assert.ok(cl.innerHTML.includes("cl-table"));
+  assert.ok(!/undefined|NaN/.test(cl.textContent), "không được có undefined/NaN");
+});
+
 test("hạn giờ: đủ 12 canh giờ, có Can Chi giờ và cách tính", async () => {
   assert.equal($$("[data-gio]").length, 12);
   assert.ok($("#cach-tinh").innerHTML.includes("Lưu thời"));
