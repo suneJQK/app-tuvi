@@ -86,24 +86,34 @@ class TranslatorEngine {
         if (!forceDetect && now - autoScriptAt < AUTO_SCRIPT_TTL) {
             return recognize(bitmap, autoScript) to autoScript
         }
-        val results = coroutineScope {
-            val jobs = listOf(Script.LATIN, Script.CHINESE, Script.JAPANESE, Script.KOREAN)
-                .associateWith { sc -> async { runCatching { recognize(bitmap, sc) }.getOrNull() } }
-            jobs.mapValues { it.value.await() }
+        // Bộ Latin chạy trên ảnh đầy đủ; 3 bộ Trung/Nhật/Hàn chỉ "dò" trên ảnh thu nhỏ 1/2
+        // (chữ CJK to, vuông nên vẫn đọc được) → nhanh hơn nhiều so với chạy cả 4 ở độ phân giải đầy đủ.
+        val probe = Bitmap.createScaledBitmap(bitmap, maxOf(1, bitmap.width / 2), maxOf(1, bitmap.height / 2), true)
+        val (latin, probes) = try {
+            coroutineScope {
+                val l = async { recognize(bitmap, Script.LATIN) }
+                val p = listOf(Script.CHINESE, Script.JAPANESE, Script.KOREAN)
+                    .associateWith { sc -> async { runCatching { recognize(probe, sc) }.getOrNull() } }
+                l.await() to p.mapValues { it.value.await() }
+            }
+        } finally {
+            probe.recycle()
         }
-        val hangul = results[Script.KOREAN]?.text?.count { it in '\uAC00'..'\uD7A3' || it in '\u1100'..'\u11FF' || it in '\u3130'..'\u318F' } ?: 0
-        val kana = results[Script.JAPANESE]?.text?.count { it in '\u3040'..'\u30FF' } ?: 0
-        val han = results[Script.CHINESE]?.text?.count { it in '\u4E00'..'\u9FFF' || it in '\u3400'..'\u4DBF' } ?: 0
-        val chosen = when {
-            hangul >= MIN_NATIVE && hangul >= kana -> Script.KOREAN
-            kana >= MIN_NATIVE -> Script.JAPANESE
-            han >= MIN_NATIVE -> Script.CHINESE
-            else -> Script.LATIN
-        }
+        val hangul = probes[Script.KOREAN]?.text?.count { it in '\uAC00'..'\uD7A3' || it in '\u1100'..'\u11FF' || it in '\u3130'..'\u318F' } ?: 0
+        val kana = probes[Script.JAPANESE]?.text?.count { it in '\u3040'..'\u30FF' } ?: 0
+        val han = probes[Script.CHINESE]?.text?.count { it in '\u4E00'..'\u9FFF' || it in '\u3400'..'\u4DBF' } ?: 0
+        // Mỗi bộ OCR có thể "đọc nhầm" vài ký tự của hệ chữ khác → chọn hệ chữ có điểm cao nhất
+        val scores = mapOf(
+            Script.KOREAN to hangul.toFloat(),
+            Script.JAPANESE to kana.toFloat(),
+            Script.CHINESE to han * 0.8f,
+        )
+        val best = scores.maxByOrNull { it.value }!!
+        val chosen = if (best.value >= MIN_NATIVE) best.key else Script.LATIN
         Log.i(TAG, "auto script: hangul=$hangul kana=$kana han=$han -> $chosen")
         autoScript = chosen
         autoScriptAt = now
-        val text = results[chosen] ?: recognize(bitmap, chosen)
+        val text = if (chosen == Script.LATIN) latin else recognize(bitmap, chosen)
         return text to chosen
     }
 

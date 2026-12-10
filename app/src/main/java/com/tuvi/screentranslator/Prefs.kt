@@ -49,7 +49,7 @@ class Prefs(context: Context) {
 
     /** Độ đậm nền khung bản dịch, phần trăm (40 – 100). */
     var bgOpacity: Int
-        get() = sp.getInt(KEY_BG_OPACITY, 95).coerceIn(40, 100)
+        get() = sp.getInt(KEY_BG_OPACITY, 100).coerceIn(40, 100)
         set(v) = sp.edit().putInt(KEY_BG_OPACITY, v).apply()
 
     /** Nền sáng (chữ tối) thay vì nền tối (chữ sáng). */

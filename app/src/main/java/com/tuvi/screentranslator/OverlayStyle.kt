@@ -6,7 +6,7 @@ import android.graphics.Color
 data class OverlayStyle(
     val textScale: Float = 1f,
     /** 0.4 – 1.0 */
-    val opacity: Float = 0.95f,
+    val opacity: Float = 1f,
     val light: Boolean = false,
 ) {
     private fun withAlpha(rgb: Int, alpha: Float): Int =
