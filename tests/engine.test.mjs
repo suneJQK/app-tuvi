@@ -213,19 +213,25 @@ test("Cân lương theo xưng cốt: cộng Năm+Tháng+Ngày+Giờ, khớp ví 
   assert.ok(r.bat_tu.ngay && r.bat_tu.gio.endsWith("Ngọ"));
 });
 
-test("Lai nhân cung: đếm từ cung Mệnh theo giờ sinh, đúng chiều âm dương nam nữ", () => {
-  const nam = engine.tinhLaSo({ ...BIRTH, nam_xem: 2026, thang_xem: 11, ngay_xem: 24, gio_xem: 5 });
-  const nu = engine.tinhLaSo({ ...BIRTH, gioi_tinh: "Nữ", nam_xem: 2026, thang_xem: 11, ngay_xem: 24, gio_xem: 5 });
-  assert.ok(nam.lai_nhan.cung && nam.summary.lai_nhan_cung === nam.lai_nhan.cung);
-  assert.equal(nam.lai_nhan.gio, "Ngọ");
-  assert.ok(nam.lai_nhan.chieu === "thuận" || nam.lai_nhan.chieu === "nghịch");
-  // cùng giờ sinh nhưng khác giới tính -> chiều đếm ngược nhau
-  assert.notEqual(nam.lai_nhan.chieu, nu.lai_nhan.chieu);
-  const menh = nam.palaces.find((p) => p.cung === "Mệnh");
-  const target = nam.palaces.find((p) => p.cung === nam.lai_nhan.cung);
-  const buoc = (Number(target.cung_so) - Number(menh.cung_so) + 12) % 12;
-  const expect = (7 - 1) % 12;   // giờ Ngọ = canh 7 => 6 cung từ Mệnh
-  assert.ok(buoc === expect || buoc === (12 - expect) % 12, `bước ${buoc} không khớp giờ Ngọ`);
+test("Lai nhân cung = cung có Thiên can trùng Thiên can năm sinh (Ngũ Hổ Độn)", () => {
+  const r = engine.tinhLaSo({ ten: "", ngay: 15, thang: 6, nam: 1990, gio_sinh: "Tý", gioi_tinh: "Nam",
+    duong_lich: false, time_zone: 7, nam_xem: 2026, thang_xem: 12, ngay_xem: 1, gio_xem: 5 });
+  assert.equal(r.summary.can_chi_nam, "Canh Ngọ");
+  assert.equal(r.lai_nhan.cung, "Tử tức");
+  assert.equal(r.lai_nhan.can_chi, "Canh Thìn");     // sách: sinh 1990 Canh Ngọ -> cung Thìn
+  assert.equal(r.lai_nhan.can, "Canh");
+  assert.equal(r.summary.lai_nhan_cung, "Tử tức");
+  assert.equal(r.summary.lai_nhan_can, "Canh");
+  // duy nhất một cung mang Can năm sinh
+  const canNam = r.summary.can_chi_nam.split(" ")[0];
+  const trung = r.palaces.filter((p) => String(p.can_chi || "").startsWith(canNam + " "));
+  assert.equal(trung.length, 1, "chỉ một cung trùng Can năm sinh");
+  assert.equal(trung[0].cung, r.lai_nhan.cung);
+  // ví dụ khác: 1969 Kỷ Dậu -> Kỷ Tỵ (cung Quan lộc)
+  const r2 = engine.tinhLaSo({ ten: "", ngay: 10, thang: 3, nam: 1969, gio_sinh: "Mão", gioi_tinh: "Nam",
+    duong_lich: false, time_zone: 7, nam_xem: 2026, thang_xem: 12, ngay_xem: 1, gio_xem: 5 });
+  assert.equal(r2.lai_nhan.can_chi, "Kỷ Tỵ");
+  assert.equal(r2.lai_nhan.can, "Kỷ");
 });
 
 test("đầu vào sai báo lỗi tiếng Việt", () => {

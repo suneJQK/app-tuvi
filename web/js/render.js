@@ -247,9 +247,10 @@ export function renderCanLuong(result) {
           <p class="hint">Cân lương = cân lượng Năm (Can Chi) + Tháng (âm) + Ngày (âm) + Giờ (Chi giờ); 10 chỉ = 1 lạng.</p>
         </div>
         <div>
-          <div class="cl-head">Lai nhân cung: <b>${esc(ln?.cung || "—")}</b> ${ln?.dia_chi ? `<span class="muted">(${esc(ln.dia_chi)})</span>` : ""}</div>
+          <div class="cl-head">Lai nhân cung: <b>${esc(ln?.cung || "—")}</b>
+            ${ln?.can_chi ? `<span class="muted">(${esc(ln.can_chi)})</span>` : ""}</div>
           <p class="cl-note">${esc(ln?.phuong_phap || "")}</p>
-          <p class="cl-note">Giờ sinh ${esc(ln?.gio || "—")} · đếm ${esc(ln?.chieu || "—")} từ cung Mệnh.</p>
+          ${ln?.y_nghia ? `<p class="cl-note">Ý nghĩa: ${esc(ln.y_nghia)}</p>` : ""}
         </div>
       </div>
     </details>`;

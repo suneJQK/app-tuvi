@@ -141,6 +141,8 @@ test("ô giữa lá số có Tứ trụ, Cân lương và bảng cân lượng +
   const cl = $("#can-luong-slot");
   assert.ok(cl.textContent.includes("Cân lương (xưng cốt)"));
   assert.ok(cl.innerHTML.includes("Lai nhân cung"));
+  assert.ok(/Lai nhân cung: <b>[^—]/.test(cl.innerHTML), "Lai nhân cung phải có tên cung, không phải '—'");
+  assert.ok(cl.textContent.includes("Thiên can trùng"), "phải giải thích: cung có Thiên can trùng năm sinh");
   assert.ok(cl.innerHTML.includes("cl-table"));
   assert.ok(!/undefined|NaN/.test(cl.textContent), "không được có undefined/NaN");
 });

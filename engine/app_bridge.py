@@ -316,29 +316,46 @@ def luu_han_theo_quy_tac(
 
 # ----------------------------------------------------------------- views
 
-def lai_nhan_cung(chart: dict[str, Any], gio_idx: int, thuan: bool) -> dict[str, Any]:
-    """Lai nhân cung — cung đếm theo giờ sinh tính từ cung Mệnh.
+# Ý nghĩa ngắn của Lai nhân cung theo từng cung vị (phái Tứ Hóa).
+LAI_NHAN_Y_NGHIA = {
+    "Mệnh": "Bản thân là gốc: tự lập, tự chịu trách nhiệm, cảm xúc và ý chí chi phối mạnh số mệnh.",
+    "Phụ mẫu": "Chịu ảnh hưởng từ cha mẹ, bề trên, thầy học; thành bại gắn với sự nâng đỡ của người khác.",
+    "Phúc đức": "Trọng tâm ở đời sống nội tâm, tâm linh, họ hàng; phúc khí và cảm xúc dẫn dắt.",
+    "Điền trạch": "Gắn với gia đình, tổ tiên, nhà cửa, bất động sản; hay biến động chỗ ở.",
+    "Quan lộc": "Gắn với sự nghiệp, chức quyền, danh vọng; áp lực công việc lớn.",
+    "Nô bộc": "Gắn với bạn bè, đồng nghiệp, cấp dưới; cần dựa vào quan hệ xã hội để thành công.",
+    "Thiên di": "Gắn với đi lại, môi trường xã hội bên ngoài; tự lập, tự tạo cuộc sống.",
+    "Tật ách": "Gắn với sức khỏe, học vấn, trạng thái tinh thần và môi trường sống.",
+    "Tài bạch": "Gắn với cách kiếm tiền; tài lộc là trọng tâm chi phối.",
+    "Tử tức": "Gắn với con cái, học trò, thế hệ sau.",
+    "Phu thê": "Gắn với hôn nhân, người phối ngẫu; duyên nợ và thử thách lớn nằm ở tình cảm.",
+    "Huynh đệ": "Gắn với anh chị em, bạn thân cùng lứa; anh em ảnh hưởng nhiều.",
+}
 
-    Khởi giờ Tý tại cung Mệnh; mỗi canh giờ một cung; Dương Nam / Âm Nữ đếm thuận,
-    Âm Nam / Dương Nữ đếm nghịch. Cung dừng lại là Lai nhân cung.
+
+def lai_nhan_cung(chart: dict[str, Any], can_nam: str) -> dict[str, Any]:
+    """Lai nhân cung — cung có Thiên can trùng với Thiên can năm sinh.
+
+    Thiên can của 12 cung được an cố định bằng Ngũ Hổ Độn từ Can năm sinh, nên trên mỗi
+    lá số chỉ có đúng một cung mang Can trùng Can năm sinh; cung đó là Lai nhân cung.
     """
-    palaces = as_list(chart.get("12_cung"))
-    menh = palace_by_name(chart, "Mệnh") or {}
-    menh_so = int(menh.get("cung_so") or 0)
-    if not menh_so:
-        return {"cung": None, "dia_chi": None}
-    step = max(int(gio_idx) - 1, 0)
-    target_so = ((menh_so - 1 + (step if thuan else -step)) % 12) + 1
-    target = cung_by_so(chart, target_so) or {}
-    return {
-        "cung": target.get("cung"),
-        "dia_chi": branch_of(target),
-        "cung_so": target_so,
-        "gio": BRANCH_ORDER[int(gio_idx) - 1] if 1 <= int(gio_idx) <= 12 else None,
-        "chieu": "thuận" if thuan else "nghịch",
-        "phuong_phap": "Khởi giờ Tý tại cung Mệnh, mỗi canh giờ một cung; Dương Nam/Âm Nữ đếm thuận, "
-                       "Âm Nam/Dương Nữ đếm nghịch. Cung dừng là Lai nhân cung.",
-    }
+    can = str(can_nam or "").strip()
+    for palace in as_list(chart.get("12_cung")):
+        can_chi = str(palace.get("can_chi") or "").strip()
+        if can and can_chi.startswith(can):
+            return {
+                "cung": palace.get("cung"),
+                "dia_chi": branch_of(palace),
+                "can": can,
+                "can_chi": can_chi,
+                "cung_so": int(palace.get("cung_so") or 0) or None,
+                "y_nghia": LAI_NHAN_Y_NGHIA.get(str(palace.get("cung") or "")),
+                "phuong_phap": f"Lai nhân cung là cung có Thiên can trùng Thiên can năm sinh ({can}). "
+                               f"Can của 12 cung an theo Ngũ Hổ Độn từ Can năm sinh nên chỉ có một cung "
+                               f"mang Can {can}, đó là {palace.get('cung')} ({can_chi}).",
+            }
+    return {"cung": None, "dia_chi": None, "can": can or None,
+            "phuong_phap": "Không tìm thấy cung có Thiên can trùng Thiên can năm sinh."}
 
 
 def chart_summary(chart: dict[str, Any]) -> dict[str, Any]:
@@ -372,6 +389,7 @@ def chart_summary(chart: dict[str, Any]) -> dict[str, Any]:
         "than_chu": tb.get("than_chu") or "—",
         "can_luong": chart.get("can_luong", {}).get("text", "—"),
         "lai_nhan_cung": (chart.get("lai_nhan") or {}).get("cung") or "—",
+        "lai_nhan_can": (chart.get("lai_nhan") or {}).get("can") or "—",
         "lai_nhan": chart.get("lai_nhan"),
     }
 
@@ -970,10 +988,7 @@ def tinh_la_so(payload: str) -> str:
             " ".join(x for x in (tb_info.get("can_nam"), tb_info.get("chi_nam")) if x),
             birth_lunar[1], birth_lunar[0], norm.hour,
         )
-        can_idx_ln = CAN_NAMES.index(tb_info.get("can_nam")) + 1 if tb_info.get("can_nam") in CAN_NAMES else 1
-        la_nam_ln = str(tb_info.get("nam_nu") or "").strip() == "Nam"
-        thuan_ln = (can_idx_ln % 2 == 1 and la_nam_ln) or (can_idx_ln % 2 == 0 and not la_nam_ln)
-        chart["lai_nhan"] = lai_nhan_cung(chart, norm.hour, thuan_ln)
+        chart["lai_nhan"] = lai_nhan_cung(chart, str(tb_info.get("can_nam") or ""))
         # Tứ trụ (Can Chi Năm – Tháng – Ngày – Giờ) để hiển thị và đối chiếu Cân lương
         chart["bat_tu"] = {
             "nam": " ".join(x for x in (tb_info.get("can_nam"), tb_info.get("chi_nam")) if x),
