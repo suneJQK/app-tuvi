@@ -804,7 +804,7 @@
                                 android:fontFamily="sans-serif-medium"
                                 android:paddingHorizontal="6dp"
                                 android:paddingVertical="3dp"
-                                android:text="Phần thưởng hàng ngày" />
+                                android:text="Bản dịch mẫu" />
 
                             <TextView
                                 android:id="@+id/previewBody"
@@ -813,7 +813,7 @@
                                 android:layout_marginTop="8dp"
                                 android:paddingHorizontal="6dp"
                                 android:paddingVertical="3dp"
-                                android:text="Đăng nhập mỗi ngày để nhận đá quý miễn phí và mở khoá nhân vật độc quyền." />
+                                android:text="Bản dịch sẽ hiện đè lên đúng vị trí chữ gốc, với cỡ chữ và màu nền bạn chọn ở dưới." />
 
                             <View
                                 android:layout_width="180dp"
