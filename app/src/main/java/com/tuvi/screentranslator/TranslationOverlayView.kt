@@ -94,14 +94,14 @@ class TranslationOverlayView(
     private val baseMinText = sp(8.5f)
     private val baseMaxText = sp(20f)
     // Cỡ chữ nhỏ nhất / lớn nhất theo tuỳ chọn "Cỡ chữ" của người dùng
-    private val minText get() = baseMinText * style.textScale
-    private val maxText get() = baseMaxText * style.textScale
+    private val minText get() = baseMinText * ovStyle.textScale
+    private val maxText get() = baseMaxText * ovStyle.textScale
     private val step = sp(0.5f)
 
-    private var style = OverlayStyle()
+    private var ovStyle = OverlayStyle()
 
     private fun applyStyle(st: OverlayStyle) {
-        style = st
+        ovStyle = st
         bgPaint.color = st.background
         borderPaint.color = st.border
         selectedBorder.color = st.accent
@@ -115,7 +115,7 @@ class TranslationOverlayView(
         copyText.textSize = sp(13f) * st.textScale.coerceAtMost(1.3f)
     }
 
-    fun setBlocks(newBlocks: List<TranslatedBlock>, newStyle: OverlayStyle = style) {
+    fun setBlocks(newBlocks: List<TranslatedBlock>, newStyle: OverlayStyle = ovStyle) {
         applyStyle(newStyle)
         blocks = newBlocks
         selected = null
@@ -148,7 +148,7 @@ class TranslationOverlayView(
             val base = RectF(originals[index])
             base.intersect(screen)
             val lh = if (median > 0 && b.lineHeight in (median * 0.7f)..(median * 1.35f)) median else b.lineHeight
-            val start = (lh * 0.85f * style.textScale).coerceIn(minText, maxText)
+            val start = (lh * 0.85f * ovStyle.textScale).coerceIn(minText, maxText)
 
             // Vùng có thể nới: sang phải tới vật cản gần nhất / mép màn hình
             var maxRight = screen.right - gap
@@ -283,16 +283,16 @@ class TranslationOverlayView(
         val cardW = width - 2 * margin
         val contentW = (cardW - 2 * inner).toInt()
         val labelH = labelPaint.fontSpacing
-        val copyH = dp(40f) * style.textScale.coerceAtMost(1.3f)
+        val copyH = dp(40f) * ovStyle.textScale.coerceAtMost(1.3f)
         if (detailLayout == null) {
             val tPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = style.text
-                textSize = sp(18f) * style.textScale
+                color = ovStyle.text
+                textSize = sp(18f) * ovStyle.textScale
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             }
             val oPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = style.secondaryText
-                textSize = sp(14.5f) * style.textScale
+                color = ovStyle.secondaryText
+                textSize = sp(14.5f) * ovStyle.textScale
             }
             detailLayout = makeLayout(item.block.translated, contentW, 12, tPaint)
             originalLayout = makeLayout(item.block.original, contentW, 6, oPaint)
