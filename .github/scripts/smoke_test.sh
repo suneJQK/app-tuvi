@@ -135,6 +135,7 @@ adb exec-out screencap -p > $OUT/7_cjk.png
 echo "app pid at end: '$(adb shell pidof $PKG | tr -d '\r')'"
 adb shell dumpsys meminfo $PKG | grep -E "TOTAL PSS|TOTAL RSS|Native Heap" | head -3 | sed 's/^/mem: /'
 adb logcat -d > $OUT/logcat.txt
+adb logcat -d -s ScreenTranslateService:V TranslatorEngine:V ScreenCapturer:V OnlineTranslator:V AndroidRuntime:E > $OUT/app_tags.txt
 grep -iE "lowmemorykiller|lmkd.*kill|Killing [0-9]+:$PKG|Process $PKG .* has died" $OUT/logcat.txt | tail -5 | sed 's/^/kill: /'
 APP_PID=$(adb shell pidof $PKG | tr -d '\r')
 adb logcat -d --pid=$APP_PID > $OUT/app_log.txt 2>/dev/null || true

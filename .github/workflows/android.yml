@@ -147,6 +147,13 @@ jobs:
           [ -f smoke/5_detail.png ] || exit 0
           python3 .github/scripts/export_shot.py smoke/5_detail.png ${{ matrix.api }}d
 
+      - name: Export app tag log
+        if: always()
+        run: |
+          [ -f smoke/app_tags.txt ] || exit 0
+          msg=$(grep -vE "online: " smoke/app_tags.txt | tail -30 | cut -c1-220 | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')
+          echo "::notice title=AppTags ${{ matrix.api }}::${msg:-<empty>}"
+
       - name: Export translation log
         if: always()
         run: |
