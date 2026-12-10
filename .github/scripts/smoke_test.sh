@@ -49,6 +49,19 @@ adb shell am start -W -n $PKG/.MainActivity
 sleep 6
 adb exec-out screencap -p > $OUT/1_main.png
 
+echo "== language picker"
+tap_text "id/targetBox$" && sleep 2
+adb exec-out screencap -p > $OUT/1c_picker.png
+adb shell input keyevent KEYCODE_BACK
+sleep 1
+
+echo "== scroll to display settings"
+adb shell input swipe 500 1800 500 300 400
+sleep 1
+adb shell input swipe 500 1800 500 600 400
+sleep 2
+adb exec-out screencap -p > $OUT/1b_scrolled.png
+
 echo "== start"
 adb shell input swipe 500 1800 500 300 300
 sleep 2
@@ -85,6 +98,13 @@ adb exec-out screencap -p > $OUT/5_detail.png
 adb shell input tap $BX $BY
 sleep 3
 adb exec-out screencap -p > $OUT/6_closed.png
+
+echo "== Japanese test screen (auto-detect script)"
+adb shell am start -n $PKG/.TestTextActivity --es lang ja
+sleep 5
+adb shell input tap $BX $BY
+for i in $(seq 1 60); do sleep 1; n=$(adb shell dumpsys window windows | grep -cE "Window\{.*screentranslator\}"); [ "$n" -ge 2 ] && break; done; echo "waited ${i}s (ja)"; sleep 1
+adb exec-out screencap -p > $OUT/7_cjk.png
 
 adb logcat -d > $OUT/logcat.txt
 APP_PID=$(adb shell pidof $PKG | tr -d '\r')

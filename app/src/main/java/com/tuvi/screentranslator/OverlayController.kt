@@ -2,7 +2,9 @@ package com.tuvi.screentranslator
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.graphics.Color
+import android.content.res.ColorStateList
+import android.graphics.drawable.GradientDrawable
+import android.util.TypedValue
 import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.os.Build
@@ -152,6 +154,13 @@ class OverlayController(
 
     // ----------------------------------------------------------------------- Lớp phủ bản dịch
 
+    /** Kiểu hiển thị hiện tại (cỡ chữ, độ đậm nền, sáng/tối). */
+    var style: OverlayStyle = OverlayStyle()
+        set(value) {
+            field = value
+            panel?.let { applyPanelStyle(it) }
+        }
+
     fun showTranslations(blocks: List<TranslatedBlock>) {
         val view = overlay ?: TranslationOverlayView(context) {
             hideTranslations()
@@ -186,7 +195,7 @@ class OverlayController(
                 }
             }
         }
-        view.setBlocks(blocks)
+        view.setBlocks(blocks, style)
     }
 
     fun hideTranslations() {
@@ -228,10 +237,37 @@ class OverlayController(
         view.findViewById<ImageButton>(R.id.btnRefresh).setOnClickListener { listener.onRefresh() }
         view.findViewById<ImageButton>(R.id.btnClose).setOnClickListener { listener.onCloseRequested() }
 
+        applyPanelStyle(view)
         wm.addView(view, params)
         panel = view
         panelParams = params
     }
+
+    private fun applyPanelStyle(view: View) {
+        val st = style
+        val density = context.resources.displayMetrics.density
+        view.background = GradientDrawable().apply {
+            cornerRadius = 20 * density
+            setColor(st.panelBackground)
+            setStroke((1 * density).toInt().coerceAtLeast(1), st.cardBorder)
+        }
+        view.findViewById<TextView>(R.id.panelText)?.apply {
+            setTextColor(st.text)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f * st.textScale)
+        }
+        view.findViewById<TextView>(R.id.panelStatus)?.setTextColor(st.secondaryText)
+        val tint = ColorStateList.valueOf(st.secondaryText)
+        val btnBg = ColorStateList.valueOf(st.buttonBackground)
+        for (id in intArrayOf(R.id.btnRefresh, R.id.btnPause, R.id.btnClose)) {
+            view.findViewById<ImageButton>(id)?.let {
+                it.imageTintList = tint
+                it.backgroundTintList = btnBg
+            }
+        }
+        lastSubtitle?.let { (blocks, showOriginal) -> setSubtitle(blocks, showOriginal) }
+    }
+
+    private var lastSubtitle: Pair<List<TranslatedBlock>, Boolean>? = null
 
     fun hideSubtitlePanel() {
         panel?.let { safeRemove(it) }
@@ -253,6 +289,7 @@ class OverlayController(
     }
 
     fun setSubtitle(blocks: List<TranslatedBlock>, showOriginal: Boolean) {
+        lastSubtitle = blocks to showOriginal
         val tv = panel?.findViewById<TextView>(R.id.panelText) ?: return
         if (blocks.isEmpty()) {
             tv.text = "Không thấy chữ cần dịch trên màn hình."
@@ -270,7 +307,7 @@ class OverlayController(
                 sb.append("\n")
                 val s = sb.length
                 sb.append(b.original)
-                sb.setSpan(ForegroundColorSpan(Color.parseColor("#FF94A3B8")), s, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                sb.setSpan(ForegroundColorSpan(style.mutedText), s, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                 sb.setSpan(RelativeSizeSpan(0.85f), s, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             }
         }

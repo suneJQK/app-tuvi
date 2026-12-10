@@ -91,11 +91,32 @@ class TranslationOverlayView(
     private val pad = dp(3f)
     private val gap = dp(2f)
     private val radius = dp(6f)
-    private val minText = sp(8.5f)
-    private val maxText = sp(20f)
+    private val baseMinText = sp(8.5f)
+    private val baseMaxText = sp(20f)
+    // Cỡ chữ nhỏ nhất / lớn nhất theo tuỳ chọn "Cỡ chữ" của người dùng
+    private val minText get() = baseMinText * style.textScale
+    private val maxText get() = baseMaxText * style.textScale
     private val step = sp(0.5f)
 
-    fun setBlocks(newBlocks: List<TranslatedBlock>) {
+    private var style = OverlayStyle()
+
+    private fun applyStyle(st: OverlayStyle) {
+        style = st
+        bgPaint.color = st.background
+        borderPaint.color = st.border
+        selectedBorder.color = st.accent
+        textPaint.color = st.text
+        morePaint.color = st.accent
+        cardBg.color = st.cardBackground
+        cardBorder.color = st.cardBorder
+        dividerPaint.color = st.divider
+        labelPaint.color = st.label
+        labelPaint.textSize = sp(11f) * st.textScale.coerceAtMost(1.3f)
+        copyText.textSize = sp(13f) * st.textScale.coerceAtMost(1.3f)
+    }
+
+    fun setBlocks(newBlocks: List<TranslatedBlock>, newStyle: OverlayStyle = style) {
+        applyStyle(newStyle)
         blocks = newBlocks
         selected = null
         detailLayout = null
@@ -127,7 +148,7 @@ class TranslationOverlayView(
             val base = RectF(originals[index])
             base.intersect(screen)
             val lh = if (median > 0 && b.lineHeight in (median * 0.7f)..(median * 1.35f)) median else b.lineHeight
-            val start = (lh * 0.85f).coerceIn(minText, maxText)
+            val start = (lh * 0.85f * style.textScale).coerceIn(minText, maxText)
 
             // Vùng có thể nới: sang phải tới vật cản gần nhất / mép màn hình
             var maxRight = screen.right - gap
@@ -262,16 +283,16 @@ class TranslationOverlayView(
         val cardW = width - 2 * margin
         val contentW = (cardW - 2 * inner).toInt()
         val labelH = labelPaint.fontSpacing
-        val copyH = dp(40f)
+        val copyH = dp(40f) * style.textScale.coerceAtMost(1.3f)
         if (detailLayout == null) {
             val tPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.WHITE
-                textSize = sp(18f)
+                color = style.text
+                textSize = sp(18f) * style.textScale
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             }
             val oPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.parseColor("#FFCBD5E1")
-                textSize = sp(14.5f)
+                color = style.secondaryText
+                textSize = sp(14.5f) * style.textScale
             }
             detailLayout = makeLayout(item.block.translated, contentW, 12, tPaint)
             originalLayout = makeLayout(item.block.original, contentW, 6, oPaint)

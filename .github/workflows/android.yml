@@ -123,15 +123,21 @@ jobs:
           pip install --quiet pillow
           python3 .github/scripts/export_shot.py smoke/4_translated.png ${{ matrix.api }}
 
-      - name: Export main screen screenshot (annotation)
+      - name: Export Japanese screenshot (annotation)
         if: always()
         run: |
-          [ -f smoke/1_main.png ] || exit 0
-          pip install --quiet pillow
-          python3 .github/scripts/export_shot.py smoke/1_main.png ${{ matrix.api }}m
+          [ -f smoke/7_cjk.png ] || exit 0
+          python3 .github/scripts/export_shot.py smoke/7_cjk.png ${{ matrix.api }}c
+
+      - name: Export settings screenshots (annotation)
+        if: always() && matrix.api == 34
+        run: |
+          [ -f smoke/1b_scrolled.png ] && python3 .github/scripts/export_shot.py smoke/1b_scrolled.png ${{ matrix.api }}m
+          [ -f smoke/1c_picker.png ] && python3 .github/scripts/export_shot.py smoke/1c_picker.png ${{ matrix.api }}p
+          true
 
       - name: Export detail screenshot (annotation)
-        if: always()
+        if: always() && matrix.api == 30
         run: |
           [ -f smoke/5_detail.png ] || exit 0
           python3 .github/scripts/export_shot.py smoke/5_detail.png ${{ matrix.api }}d
@@ -140,7 +146,7 @@ jobs:
         if: always()
         run: |
           [ -f smoke/app_log.txt ] || exit 0
-          msg=$( (grep -E "OnlineTranslator|online translation failed|TranslatorEngine.*online:|AndroidRuntime|System.err" smoke/app_log.txt | tail -12; cat smoke/overlay_detail.txt)  | cut -c1-600 | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')
+          msg=$( (grep -E "OnlineTranslator|online translation failed|TranslatorEngine.*online:|auto script|AndroidRuntime|System.err" smoke/app_log.txt | tail -12; cat smoke/overlay_detail.txt)  | cut -c1-600 | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')
           echo "::notice title=Translations ${{ matrix.api }}::${msg:-<empty app log>}"
 
       - uses: actions/upload-artifact@v4

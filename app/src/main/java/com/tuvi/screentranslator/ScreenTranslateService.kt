@@ -89,7 +89,11 @@ class ScreenTranslateService : Service(), OverlayController.Listener {
         }
     }
 
-    private val prefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+    private val prefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == Prefs.KEY_TEXT_SCALE || key == Prefs.KEY_BG_OPACITY || key == Prefs.KEY_LIGHT_THEME || key == null) {
+            overlays?.style = prefs.overlayStyle
+            if (key != null) return@OnSharedPreferenceChangeListener
+        }
         lastSignature = null
         applyMode()
     }
@@ -147,7 +151,10 @@ class ScreenTranslateService : Service(), OverlayController.Listener {
                 toast(msg)
             }
         }
-        overlays = OverlayController(uiContext, this).also { it.showBubble() }
+        overlays = OverlayController(uiContext, this).also {
+            it.style = prefs.overlayStyle
+            it.showBubble()
+        }
         prefs.sp.registerOnSharedPreferenceChangeListener(prefListener)
         _running.value = true
         applyMode()
@@ -242,12 +249,12 @@ class ScreenTranslateService : Service(), OverlayController.Listener {
             val eng = engine ?: return
             try {
                 // OCR trước, chỉ dịch khi nội dung màn hình thay đổi
-                val text = eng.recognize(frame.bitmap, src.script)
+                val (text, script) = eng.recognizeFor(frame.bitmap, src, forceDetect = force)
                 val signature = text.text.replace(Regex("\\s+"), " ").trim()
                 if (!force && signature == lastSignature) return
                 lastSignature = signature
                 ov.setBusy(true)
-                val blocks = eng.processText(text, frame.scale, src, prefs.targetCode, prefs.onlineTranslate)
+                val blocks = eng.processText(text, frame.scale, src, prefs.targetCode, prefs.onlineTranslate, script)
                 ov.setSubtitle(blocks, prefs.showOriginal)
                 ov.setSubtitleStatus(languageLabel())
             } finally {

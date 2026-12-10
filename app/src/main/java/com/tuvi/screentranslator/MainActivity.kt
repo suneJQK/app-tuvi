@@ -59,6 +59,7 @@ class MainActivity : AppCompatActivity() {
 
         setupLanguagePickers()
         setupModeOptions()
+        setupDisplayOptions()
         setupGuide()
 
         binding.btnOverlayPermission.setOnClickListener { openOverlaySettings() }
@@ -150,27 +151,27 @@ class MainActivity : AppCompatActivity() {
         renderLanguages()
         binding.sourceBox.setOnClickListener {
             val sources = Languages.sources
-            val current = sources.indexOf(Languages.source(prefs.sourceCode))
-            MaterialAlertDialogBuilder(this)
-                .setTitle("Dịch từ")
-                .setSingleChoiceItems(sources.map { it.label }.toTypedArray(), current) { d, which ->
-                    prefs.sourceCode = sources[which].code
-                    renderLanguages()
-                    d.dismiss()
-                }
-                .show()
+            LanguagePicker.show(
+                this, "Dịch từ",
+                sources.map { LanguagePicker.Option(it.code, it.label, it.hint) },
+                prefs.sourceCode,
+                Languages.popularCount(sources.map { it.code }),
+            ) { picked ->
+                prefs.sourceCode = picked.code
+                renderLanguages()
+            }
         }
         binding.targetBox.setOnClickListener {
             val targets = Languages.targets
-            val current = targets.indexOf(Languages.target(prefs.targetCode))
-            MaterialAlertDialogBuilder(this)
-                .setTitle("Dịch sang")
-                .setSingleChoiceItems(targets.map { it.label }.toTypedArray(), current) { d, which ->
-                    prefs.targetCode = targets[which].code
-                    renderLanguages()
-                    d.dismiss()
-                }
-                .show()
+            LanguagePicker.show(
+                this, "Dịch sang",
+                targets.map { LanguagePicker.Option(it.code, it.label, it.hint) },
+                prefs.targetCode,
+                Languages.popularCount(targets.map { it.code }),
+            ) { picked ->
+                picked.code?.let { prefs.targetCode = it }
+                renderLanguages()
+            }
         }
         binding.btnSwap.setOnClickListener {
             val src = prefs.sourceCode
@@ -215,6 +216,56 @@ class MainActivity : AppCompatActivity() {
 
         binding.switchOriginal.isChecked = prefs.showOriginal
         binding.switchOriginal.setOnCheckedChangeListener { _, checked -> prefs.showOriginal = checked }
+    }
+
+    // ------------------------------------------------------------------ Hiển thị bản dịch
+
+    private fun setupDisplayOptions() {
+        binding.sliderTextScale.addOnChangeListener { _, value, fromUser ->
+            if (fromUser) prefs.textScale = value / 100f
+            renderDisplay()
+        }
+        binding.sliderOpacity.addOnChangeListener { _, value, fromUser ->
+            if (fromUser) prefs.bgOpacity = value.toInt()
+            renderDisplay()
+        }
+        binding.themeToggle.addOnButtonCheckedListener { _, id, checked ->
+            if (!checked) return@addOnButtonCheckedListener
+            val light = id == R.id.btnThemeLight
+            if (prefs.lightTheme != light) prefs.lightTheme = light
+            renderDisplay()
+        }
+        binding.btnResetDisplay.setOnClickListener {
+            prefs.resetDisplay()
+            syncDisplayControls()
+        }
+        syncDisplayControls()
+    }
+
+    /** Đưa giá trị đã lưu lên các thanh trượt / nút chọn. */
+    private fun syncDisplayControls() {
+        val st = prefs.overlayStyle
+        binding.sliderTextScale.value = (Math.round(st.textScale * 10f) * 10f).coerceIn(80f, 150f)
+        binding.sliderOpacity.value = ((prefs.bgOpacity / 5) * 5f).coerceIn(40f, 100f)
+        binding.themeToggle.check(if (st.light) R.id.btnThemeLight else R.id.btnThemeDark)
+        renderDisplay()
+    }
+
+    /** Vẽ khung xem trước giống hệt bản dịch sẽ hiện trên màn hình. */
+    private fun renderDisplay() {
+        val st = prefs.overlayStyle
+        binding.txtTextScale.text = "${Math.round(st.textScale * 100)}%"
+        binding.txtOpacity.text = "${prefs.bgOpacity}%"
+        val radius = 6 * resources.displayMetrics.density
+        for ((tv, size) in listOf(binding.previewTitle to 18f, binding.previewBody to 14f)) {
+            tv.setTextColor(st.text)
+            tv.textSize = size * st.textScale
+            tv.background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = radius
+                setColor(st.background)
+                setStroke(resources.displayMetrics.density.toInt().coerceAtLeast(1), st.border)
+            }
+        }
     }
 
     private fun renderMode() {

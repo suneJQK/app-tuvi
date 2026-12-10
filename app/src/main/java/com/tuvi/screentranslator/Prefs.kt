@@ -42,7 +42,31 @@ class Prefs(context: Context) {
         get() = sp.getBoolean(KEY_ONLINE, true)
         set(v) = sp.edit().putBoolean(KEY_ONLINE, v).apply()
 
+    /** Hệ số cỡ chữ bản dịch (0.8 – 1.5). */
+    var textScale: Float
+        get() = sp.getFloat(KEY_TEXT_SCALE, 1f).coerceIn(0.8f, 1.5f)
+        set(v) = sp.edit().putFloat(KEY_TEXT_SCALE, v).apply()
+
+    /** Độ đậm nền khung bản dịch, phần trăm (40 – 100). */
+    var bgOpacity: Int
+        get() = sp.getInt(KEY_BG_OPACITY, 95).coerceIn(40, 100)
+        set(v) = sp.edit().putInt(KEY_BG_OPACITY, v).apply()
+
+    /** Nền sáng (chữ tối) thay vì nền tối (chữ sáng). */
+    var lightTheme: Boolean
+        get() = sp.getBoolean(KEY_LIGHT_THEME, false)
+        set(v) = sp.edit().putBoolean(KEY_LIGHT_THEME, v).apply()
+
+    val overlayStyle: OverlayStyle get() = OverlayStyle(textScale, bgOpacity / 100f, lightTheme)
+
+    fun resetDisplay() {
+        sp.edit().remove(KEY_TEXT_SCALE).remove(KEY_BG_OPACITY).remove(KEY_LIGHT_THEME).apply()
+    }
+
     companion object {
+        const val KEY_TEXT_SCALE = "text_scale"
+        const val KEY_BG_OPACITY = "bg_opacity"
+        const val KEY_LIGHT_THEME = "light_theme"
         const val KEY_ONLINE = "online"
         const val KEY_SOURCE = "source"
         const val KEY_TARGET = "target"

@@ -22,6 +22,8 @@ import com.google.mlkit.vision.text.devanagari.DevanagariTextRecognizerOptions
 import com.google.mlkit.vision.text.japanese.JapaneseTextRecognizerOptions
 import com.google.mlkit.vision.text.korean.KoreanTextRecognizerOptions
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.tasks.await
 
 /** Một khối chữ trên màn hình kèm bản dịch. [screenRect] tính theo toạ độ màn hình thật. */
@@ -63,8 +65,47 @@ class TranslatorEngine {
         source: SourceLanguage,
         targetCode: String,
         online: Boolean,
-    ): List<TranslatedBlock> =
-        processText(recognize(frame.bitmap, source.script), frame.scale, source, targetCode, online)
+    ): List<TranslatedBlock> {
+        val (text, script) = recognizeFor(frame.bitmap, source, forceDetect = true)
+        return processText(text, frame.scale, source, targetCode, online, script)
+    }
+
+    // ------------------------------------------------------------------ Nhận diện hệ chữ
+
+    private var autoScript: Script = Script.LATIN
+    private var autoScriptAt = 0L
+
+    /**
+     * OCR theo ngôn ngữ nguồn. Ở chế độ Tự động, chạy song song các bộ OCR Latin / Trung / Nhật / Hàn
+     * rồi chọn hệ chữ có nhiều ký tự đặc trưng nhất. Kết quả được ghi nhớ ~10 giây
+     * (chế độ phụ đề quét liên tục, không cần dò lại mỗi lần) trừ khi [forceDetect].
+     */
+    suspend fun recognizeFor(bitmap: Bitmap, source: SourceLanguage, forceDetect: Boolean): Pair<Text, Script> {
+        if (source.script != Script.AUTO) return recognize(bitmap, source.script) to source.script
+        val now = System.currentTimeMillis()
+        if (!forceDetect && now - autoScriptAt < AUTO_SCRIPT_TTL) {
+            return recognize(bitmap, autoScript) to autoScript
+        }
+        val results = coroutineScope {
+            val jobs = listOf(Script.LATIN, Script.CHINESE, Script.JAPANESE, Script.KOREAN)
+                .associateWith { sc -> async { runCatching { recognize(bitmap, sc) }.getOrNull() } }
+            jobs.mapValues { it.value.await() }
+        }
+        val hangul = results[Script.KOREAN]?.text?.count { it in '\uAC00'..'\uD7A3' || it in '\u1100'..'\u11FF' || it in '\u3130'..'\u318F' } ?: 0
+        val kana = results[Script.JAPANESE]?.text?.count { it in '\u3040'..'\u30FF' } ?: 0
+        val han = results[Script.CHINESE]?.text?.count { it in '\u4E00'..'\u9FFF' || it in '\u3400'..'\u4DBF' } ?: 0
+        val chosen = when {
+            hangul >= MIN_NATIVE && hangul >= kana -> Script.KOREAN
+            kana >= MIN_NATIVE -> Script.JAPANESE
+            han >= MIN_NATIVE -> Script.CHINESE
+            else -> Script.LATIN
+        }
+        Log.i(TAG, "auto script: hangul=$hangul kana=$kana han=$han -> $chosen")
+        autoScript = chosen
+        autoScriptAt = now
+        val text = results[chosen] ?: recognize(bitmap, chosen)
+        return text to chosen
+    }
 
     /** Dịch kết quả OCR đã có sẵn. [scale] = tỉ lệ ảnh OCR so với màn hình thật. */
     suspend fun processText(
@@ -73,8 +114,9 @@ class TranslatorEngine {
         source: SourceLanguage,
         targetCode: String,
         online: Boolean,
+        script: Script = source.script,
     ): List<TranslatedBlock> {
-        val segments = SegmentBuilder.build(text, source.script, 1f / scale, ignoreTopPx)
+        val segments = SegmentBuilder.build(text, script, 1f / scale, ignoreTopPx)
         Log.i(TAG, "OCR: ${text.textBlocks.size} blocks -> ${segments.size} segments: " +
             segments.take(12).joinToString(" | ") { it.text })
         if (segments.isEmpty()) return emptyList()
@@ -202,9 +244,9 @@ class TranslatorEngine {
         languageId.close()
     }
 
-    private fun recognizer(script: Script): TextRecognizer = recognizers.getOrPut(script) {
+    private fun recognizer(script: Script): TextRecognizer = recognizers.getOrPut(if (script == Script.AUTO) Script.LATIN else script) {
         when (script) {
-            Script.LATIN -> TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+            Script.LATIN, Script.AUTO -> TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
             Script.CHINESE -> TextRecognition.getClient(ChineseTextRecognizerOptions.Builder().build())
             Script.JAPANESE -> TextRecognition.getClient(JapaneseTextRecognizerOptions.Builder().build())
             Script.KOREAN -> TextRecognition.getClient(KoreanTextRecognizerOptions.Builder().build())
@@ -220,5 +262,7 @@ class TranslatorEngine {
 
     companion object {
         private const val TAG = "TranslatorEngine"
+        private const val AUTO_SCRIPT_TTL = 10_000L
+        private const val MIN_NATIVE = 3
     }
 }

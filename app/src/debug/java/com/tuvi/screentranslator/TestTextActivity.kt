@@ -26,19 +26,44 @@ class TestTextActivity : Activity() {
             if (bold) setTypeface(typeface, android.graphics.Typeface.BOLD)
             setPadding(0, (top * d).toInt(), 0, 0)
         }
-        root.addView(text("Daily Rewards", 26f, bold = true, top = 0))
-        root.addView(text("Log in every day to collect free gems and unlock exclusive characters. Rewards reset at midnight, so don't forget to come back tomorrow!", 16f))
-        for (item in listOf("Settings", "Notifications", "Privacy and security", "Help and feedback", "About this app")) {
+        val ja = intent.getStringExtra("lang") == "ja"
+        val c = if (ja) Content(
+            "デイリーボーナス",
+            "毎日ログインして無料のジェムを集め、限定キャラクターを手に入れよう。報酬は深夜にリセットされるので、明日も忘れずに戻ってきてね！",
+            listOf("設定", "お知らせ", "プライバシーとセキュリティ", "ヘルプとフィードバック", "このアプリについて"),
+            listOf("キャンセル", "続ける", "スキップ"),
+            listOf("プレイヤー123：次のラウンドの準備はできた？", "ムーンライト：待って、先に剣を強化しないと。"),
+            "持ち物がいっぱいです。新しい装備のためにアイテムを売却または破棄してください。",
+        ) else Content(
+            "Daily Rewards",
+            "Log in every day to collect free gems and unlock exclusive characters. Rewards reset at midnight, so don't forget to come back tomorrow!",
+            listOf("Settings", "Notifications", "Privacy and security", "Help and feedback", "About this app"),
+            listOf("Cancel", "Continue", "Skip"),
+            listOf("Player123: Are you ready for the next round?", "Moonlight: Wait, I need to upgrade my sword first."),
+            "Your inventory is full. Sell or discard some items to make room for new equipment.",
+        )
+        root.addView(text(c.title, 26f, bold = true, top = 0))
+        root.addView(text(c.body, 16f))
+        for (item in c.menu) {
             root.addView(text(item, 17f, top = 14))
         }
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-        for (b in listOf("Cancel", "Continue", "Skip")) {
+        for (b in c.buttons) {
             row.addView(Button(this).apply { text = b; isAllCaps = false })
         }
         root.addView(row)
-        root.addView(text("Player123: Are you ready for the next round?", 15f))
-        root.addView(text("Moonlight: Wait, I need to upgrade my sword first.", 15f, top = 6))
-        root.addView(text("Your inventory is full. Sell or discard some items to make room for new equipment.", 15f))
+        root.addView(text(c.chat[0], 15f))
+        root.addView(text(c.chat[1], 15f, top = 6))
+        root.addView(text(c.footer, 15f))
         setContentView(ScrollView(this).apply { addView(root) })
     }
+
+    private class Content(
+        val title: String,
+        val body: String,
+        val menu: List<String>,
+        val buttons: List<String>,
+        val chat: List<String>,
+        val footer: String,
+    )
 }
