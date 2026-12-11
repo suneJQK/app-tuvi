@@ -1,4 +1,5 @@
 // Hàm dựng HTML thuần từ kết quả engine. Mọi chuỗi đưa vào HTML đều đi qua esc().
+import { matchNamPhai } from "./nam-phai.js";
 
 export const CHI = ["Tý", "Sửu", "Dần", "Mão", "Thìn", "Tỵ", "Ngọ", "Mùi", "Thân", "Dậu", "Tuất", "Hợi"];
 export const GIO_LABEL = ["23–01", "01–03", "03–05", "05–07", "07–09", "09–11", "11–13", "13–15", "15–17", "17–19", "19–21", "21–23"];
@@ -64,7 +65,7 @@ export function renderSummary(result) {
     ["Âm dương · Ngũ hành", `${s.am_duong_menh} · ${s.sinh_khac}`],
     ["Cung Mệnh", s.cung_menh],
     ["Cung Thân", s.cung_than],
-    ["Số sao · Cách Cục", `${s.so_sao} sao · ${s.so_cach_cuc} Cách Cục`],
+    ["Số sao", `${s.so_sao} sao`],
     ["Lịch", result.chart.input?.lich || ""],
   ];
   return `<h2>Tóm tắt lá số</h2><div class="summary">${items
@@ -221,7 +222,7 @@ export function renderSummaryCenter(result) {
         <div><span>Lưu thời</span><b>${esc(h.luu_thoi?.cung_ten || "—")}</b><i>${esc(h.luu_thoi?.gio_label || "chưa chọn giờ")}${v.gio_tu_dong ? " · tự động" : ""}</i></div>
       </div>
       <div class="ci-legend">${NGU_HANH_CHIP.map(([label, cls]) => `<span><i class="sq ${ELEMENT_CLASS[label]}"></i>${esc(label)}</span>`).join("")}</div>
-      <div class="ci-hint">Chạm một cung để xem đầy đủ sao · ${esc(s.so_sao)} sao · ${esc(s.so_cach_cuc)} Cách cục</div>
+      <div class="ci-hint">Chạm một cung để xem đầy đủ sao · ${esc(s.so_sao)} sao</div>
     </div>`;
 }
 
@@ -527,24 +528,31 @@ function cachCard(it) {
 }
 
 export function renderCach(result, filter = "all") {
-  const all = result.cach_cuc.items || [];
-  if (!all.length) return `<div class="card empty">Lá số này không khớp Cách Cục nào trong bộ rule của engine.</div>`;
-  const items = filter === "modifier" ? all.filter((x) => x.kind === "modifier")
-    : filter === "cach_cuc" ? all.filter((x) => x.kind !== "modifier") : all;
-  const matched = all.filter((x) => x.kind !== "modifier").length;
-  const modifiers = mergeModifiers(all.filter((x) => x.kind === "modifier"));
-  const list = filter === "modifier" ? modifiers
-    : filter === "cach_cuc" ? items : [...items.filter((x) => x.kind !== "modifier"), ...modifiers];
-  const bar = `<div class="cach-bar">
-      <span>${matched} Cách Cục · ${modifiers.length} yếu tố phá/giảm cấp</span>
-      <div class="chips">
-        <button type="button" class="chip ${filter === "all" ? "active" : ""}" data-cach-filter="all">Tất cả</button>
-        <button type="button" class="chip ${filter === "cach_cuc" ? "active" : ""}" data-cach-filter="cach_cuc">Cách cục</button>
-        <button type="button" class="chip ${filter === "modifier" ? "active" : ""}" data-cach-filter="modifier">Phá/giảm cấp</button>
-      </div>
-    </div>`;
-  if (!list.length) return bar + `<div class="card empty">Không có mục nào trong nhóm này.</div>`;
-  return bar + list.map(cachCard).join("");
+  const matched = matchNamPhai(result), items = matched.items;
+  const phrases = [...items.filter(x => x.quote), ...matched.sayings];
+  const bar = `<div class="cach-bar"><span>${items.length} tổ hợp thỏa điều kiện kiểm tra · ${phrases.length} câu phú thỏa điều kiện kiểm tra</span>
+    <div class="chips">
+      <button type="button" class="chip ${filter === "all" ? "active" : ""}" data-cach-filter="all">Cách cục Nam phái</button>
+      <button type="button" class="chip ${filter === "phu" ? "active" : ""}" data-cach-filter="phu">Câu phú khớp</button>
+      <button type="button" class="chip ${filter === "cu" ? "active" : ""}" data-cach-filter="cu">Bộ cũ (tham khảo)</button>
+    </div></div>`;
+  const disclaimer = `<div class="card hint">Đối chiếu chọn lọc từ <b>Mệnh Lý Thiên Cơ – Tử Vi Nam Phái</b>. Chỉ hiện các điều kiện đã lập trình và có đủ sao/vị trí; không bao quát toàn bộ sách. Mỗi thẻ có thể mới khớp một nhánh, không xác nhận đã đủ toàn bộ điều kiện nhập cách hay phá cách. Trích dẫn là quan điểm cổ, không phải dự đoán chắc chắn. Sát tinh và các điều kiện gia giảm chưa được tự xét đầy đủ. Sao Hóa lấy từ lá số gốc, không lấy bảng phi cung.</div>`;
+  if (filter === "cu") {
+    const old = result.cach_cuc?.items || [];
+    const legacy = [...old.filter(x => x.kind !== "modifier"), ...mergeModifiers(old.filter(x => x.kind === "modifier"))];
+    return bar + `<div class="card hint">Bộ quy tắc cũ của ứng dụng, <b>chưa đối chiếu</b> với tài liệu Nam phái; không gộp vào số kết quả ở trên.</div>` +
+      (legacy.length ? legacy.map(cachCard).join("") : `<div class="card empty">Không có kết quả từ bộ cũ.</div>`);
+  }
+  if (matched.error) return bar + disclaimer + `<div class="card empty">${esc(matched.error)}</div>`;
+  const list = filter === "phu" ? phrases : [...items, ...matched.sayings];
+  if (!list.length) return bar + disclaimer + `<div class="card empty">Không có mục khớp trong phần quy tắc đã đối chiếu; không có nghĩa là lá số không có cách cục khác.</div>`;
+  return bar + disclaimer + list.map(it => `<article class="cach-card">
+      <header class="cach-head"><div><h3>${esc(it.name)}</h3><div class="cach-tags"><span class="cach-tag">${it.id.startsWith("phu-") ? "Câu phú" : "Cách cục"} · Nam phái</span><span class="cach-rule">Trang sách ${esc(it.printedPage)} · PDF ${esc(it.pdfPage)}</span></div></div></header>
+      <p class="cach-desc"><b>Điều kiện:</b> ${esc(it.condition)}</p>
+      <div class="ev-group"><div class="ev-title">Sao và vị trí trên lá số</div><ul class="ev-list">${[...it.evidence, ...(it.extraEvidence ? [it.extraEvidence] : [])].map(e=>`<li class="ev-info">${esc(e)}</li>`).join("")}</ul></div>
+      ${it.quote ? `<div class="prose"><h4>Câu phú / cổ ngữ · PDF ${esc(it.quotePage || it.pdfPage)}</h4><p class="prose-line">“${esc(it.quote)}”</p></div>` : ""}
+      <p class="hint">${esc(it.note)}</p>
+    </article>`).join("");
 }
 
 // ---------------------------------------------------------------- tài liệu an sao
@@ -607,7 +615,8 @@ export function renderSao(result, query) {
   return list.map((s) => `
     <div class="star-row" data-star="${esc(s.ten)}">
       <div class="top"><b data-an-sao="${esc(s.ten)}" title="Xem cách an sao ${esc(s.ten)}">${esc(s.ten)}</b><span class="small muted">${esc(s.nhom)} · ${esc(s.ngu_hanh)} · ${s.cung.length} cung</span></div>
-      <div class="small"><button type="button" class="link-btn" data-an-sao="${esc(s.ten)}">Cách an sao ›</button></div>
+      <div class="small"><button type="button" class="link-btn" data-an-sao="${esc(s.ten)}">Cách an sao ›</button> · <button type="button" class="link-btn" data-sao-luan="${esc(s.ten)}" aria-expanded="false">Đọc sao tại cung ›</button></div>
+      <div class="star-source-slot"></div>
       <div class="cungs">${s.cung.map((c) => `${esc(c.cung)} (${esc(c.dia_chi)})${c.dac_tinh ? ` · ${esc(c.dac_tinh)}` : ""}`).join("<br>")}
         ${s.phuong_vi ? `<br><span class="muted">Phương vị: ${esc(s.phuong_vi)}</span>` : ""}</div>
     </div>`).join("");

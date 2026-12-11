@@ -683,3 +683,10 @@ tr.current td:first-child { border-left: 3px solid var(--gold); }
 .doc-library-info span, .doc-library-empty { font-size: 12px; color: var(--muted); }
 .doc-library-empty { padding: 8px 0; }
 .doc-library-actions { display: flex; gap: 6px; }
+
+/* Nguyên văn tài liệu: giữ xuống dòng, cuộn được cả trên màn hình nhỏ. */
+.source-page { margin: 6px 0; border: 1px solid var(--line); border-radius: 6px; padding: 6px; }
+.source-page summary { cursor: pointer; font-weight: 600; }
+.source-page pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: 13px; max-height: 50vh; overflow: auto; }
+.star-source { margin: 8px 0; padding: 8px; border-top: 1px solid var(--line); cursor: default; }
+.star-source section { margin: 8px 0; }

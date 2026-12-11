@@ -1,6 +1,7 @@
 // Điều khiển ứng dụng: form, nút chức năng, lưu hồ sơ, gọi engine Python (Pyodide).
 import { createEngine } from "./engine.js";
 import { createDocumentReader } from "./document-reader.js";
+import { renderStarSource, searchBook, renderBookResults, searchCachCatalog, renderCachCatalog } from "./nam-phai-source.js";
 import { currentHourBranch } from "./time.js";
 import { phiView, renderPhiHoa } from "./phi-render.js";
 import {
@@ -618,9 +619,57 @@ function bindEvents() {
   $("#sao-search").addEventListener("input", () => {
     if (state.result) $("#sao-list").innerHTML = renderSao(state.result, $("#sao-search").value);
   });
-  $("#sao-list").addEventListener("click", (ev) => {
+  let catalogData = null, catalogItems = [];
+  const showCatalog = async () => {
+    const slot = $("#cach-catalog-results");
+    slot.textContent = "Đang lập danh mục…";
+    try {
+      catalogData ||= (await import("./nam-phai-page-data.js")).default;
+      catalogItems = searchCachCatalog(catalogData, $("#cach-catalog-query").value);
+      slot.innerHTML = renderCachCatalog(catalogItems);
+    } catch { slot.textContent = "Không nạp được danh mục. Hãy thử lại."; }
+  };
+  $("#cach-catalog").addEventListener("toggle", () => {
+    if ($("#cach-catalog").open && !catalogData) showCatalog();
+  });
+  $("#cach-catalog-form").addEventListener("submit", ev => { ev.preventDefault(); showCatalog(); });
+  $("#cach-catalog-results").addEventListener("click", ev => {
+    const btn = ev.target.closest("[data-cach-offset]");
+    if (btn) $("#cach-catalog-results").innerHTML = renderCachCatalog(catalogItems, Number(btn.dataset.cachOffset));
+  });
+  let bookSearchData = null, bookSearchResult = null, bookSearchGeneration = 0;
+  $("#book-search-form").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const gen = ++bookSearchGeneration, query = $("#book-search-query").value;
+    const slot = $("#book-search-results"); slot.textContent = "Đang tìm trong sách…";
+    try {
+      bookSearchData ||= (await import("./nam-phai-page-data.js")).default;
+      if (gen !== bookSearchGeneration) return;
+      bookSearchResult = searchBook(bookSearchData, query);
+      slot.innerHTML = renderBookResults(bookSearchResult);
+    } catch { if (gen === bookSearchGeneration) slot.textContent = "Không nạp được dữ liệu sách. Hãy thử lại."; }
+  });
+  $("#book-search-results").addEventListener("click", (ev) => {
+    const btn = ev.target.closest("[data-book-offset]");
+    if (btn && bookSearchResult) $("#book-search-results").innerHTML = renderBookResults(bookSearchResult, Number(btn.dataset.bookOffset));
+  });
+  $("#sao-list").addEventListener("click", async (ev) => {
+    const sourceBtn = ev.target.closest("[data-sao-luan]");
+    if (sourceBtn) {
+      ev.stopPropagation();
+      const row = sourceBtn.closest(".star-row"), slot = row.querySelector(".star-source-slot");
+      if (sourceBtn.getAttribute("aria-expanded") === "true") { sourceBtn.setAttribute("aria-expanded", "false"); slot.replaceChildren(); return; }
+      sourceBtn.setAttribute("aria-expanded", "true"); slot.textContent = "Đang nạp đoạn sách…";
+      const chart = state.result, star = chart?.sao.find(s => s.ten === sourceBtn.dataset.saoLuan);
+      try {
+        const corpus = (await import("./nam-phai-source-data.js")).default;
+        if (row.isConnected && state.result === chart && sourceBtn.getAttribute("aria-expanded") === "true") slot.innerHTML = renderStarSource(star, corpus);
+      } catch { if (row.isConnected) slot.textContent = "Không nạp được dữ liệu sách. Hãy thử lại."; }
+      return;
+    }
     const doc = ev.target.closest("[data-an-sao]");
     if (doc) { ev.stopPropagation(); openAnSao(doc.dataset.anSao, false); return; }
+    if (ev.target.closest(".star-source-slot")) return;
     const row = ev.target.closest(".star-row");
     if (row) row.classList.toggle("open");
   });

@@ -97,6 +97,37 @@ test("lập lá số: bàn số 12 cung + dải hạn + chú giải chỉ trong 
   assert.ok(!$("#la-so-result").innerHTML.includes("an-sao-index"), "tab Lá số không chứa tài liệu an sao");
 });
 
+test("Cách cục: chọn câu phú khớp hoặc bộ cũ, không lẫn nguồn", () => {
+  click($('.fn[data-view="view-cach"]'));
+  assert.match($("#cach-result").textContent, /Mệnh Lý Thiên Cơ/);
+  click($('[data-cach-filter="phu"]'));
+  assert.ok($('[data-cach-filter="phu"]').classList.contains("active"));
+  assert.match($("#cach-result").textContent, /Tử Vi Phá Quân tọa mệnh/);
+  assert.match($("#cach-result").textContent, /PDF 113/);
+  click($('[data-cach-filter="cu"]'));
+  assert.match($("#cach-result").textContent, /chưa đối chiếu/);
+  click($('[data-cach-filter="all"]'));
+  assert.ok($('[data-cach-filter="all"]').classList.contains("active"));
+});
+
+test("tra cứu nguyên văn sách và đoạn sao tại cung của lá số", async () => {
+  click($('.fn[data-view="view-cach"]'));
+  $("#book-search-query").value = "Thiên Cơ Thiên Lương đồng Thìn Tuất";
+  submit($("#book-search-form"));
+  await waitFor(() => $("#book-search-results").textContent.includes("trang chứa từ khóa"));
+  assert.match($("#book-search-results").textContent, /PDF 155/);
+  assert.match($("#book-search-results").textContent, /không phải/);
+  click($('.fn[data-view="view-sao"]'));
+  const button = $('[data-sao-luan="Tử vi"]');
+  assert.ok(button);
+  click(button);
+  await waitFor(() => button.closest('.star-row').querySelector('.star-source .source-page'));
+  assert.match(button.closest('.star-row').querySelector('.star-source').textContent, /không phải tất cả điều kiện/);
+  assert.equal(button.getAttribute('aria-expanded'),'true');
+  click(button);
+  assert.equal(button.getAttribute('aria-expanded'),'false');
+});
+
 test("Lưu thời tự hiện trên lá số, cập nhật khi sang canh và cho phép chọn thủ công", () => {
   const RealDate = globalThis.Date;
   const base = new RealDate(); base.setHours(0, 59, 0, 0);
@@ -513,4 +544,15 @@ test("phi hóa: chạm cung để xem đường đi ra, đi vào, cả hai và t
     assert.ok($$("#board-lines line").length > 0, "đóng phi hóa khôi phục tam hợp/xung chiếu");
     assert.equal($("#btn-phi").getAttribute("aria-expanded"), "false");
   } finally { win.HTMLElement.prototype.getBoundingClientRect = realRect; }
+});
+
+
+test('danh mục cách cục có thể mở, tìm không dấu và xem trang nguồn', async () => {
+  click($('.fn[data-view="view-cach"]'));
+  const panel=$('#cach-catalog'); panel.open=true;
+  await waitFor(() => $('#cach-catalog-results').textContent.includes('mục đánh số'));
+  assert.match($('#cach-catalog-results').textContent,/không phải các cách đã khớp/);
+  $('#cach-catalog-query').value='song loc giap'; submit($('#cach-catalog-form'));
+  await waitFor(() => $('#cach-catalog-results').textContent.includes('Song Lộc giáp Mệnh'));
+  assert.match($('#cach-catalog-results').textContent,/PDF 713/);
 });

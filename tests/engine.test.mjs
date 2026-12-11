@@ -9,6 +9,7 @@ import { loadPyodide } from "pyodide";
 import { JSDOM } from "jsdom";
 import { createEngine } from "../web/js/engine.js";
 import * as R from "../web/js/render.js";
+import { matchNamPhai } from "../web/js/nam-phai.js";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const engineDir = join(root, "engine");
@@ -167,11 +168,28 @@ test("Cách cục: bằng chứng có cấu trúc dễ đọc (nhóm, mức kh�
   for (const mod of r.cach_cuc.items.filter((x) => x.kind === "modifier")) {
     assert.ok(mod.groups.some((g) => g.title === "Yếu tố phá cách"));
   }
-  const html = R.renderCach(r);
+  const html = R.renderCach(r, "cu");
   assert.ok(html.includes("ev-group") && html.includes("cach-tag"));
   assert.ok(!html.includes("[object Object]"));
   assert.ok(!/"cung"/.test(html), "không hiển thị JSON thô");
   assert.ok(!html.includes("undefined"));
+});
+
+test("Cách cục Nam phái đối chiếu được dữ liệu lá số thật và nguồn trang", () => {
+  const r = engine.tinhLaSo({ ...BIRTH, nam: 1991, ...VIEW });
+  const matched = matchNamPhai(r);
+  assert.equal(matched.error, "");
+  assert.ok(matched.items.some(x => x.id === "co-nguyet"), "lá số mẫu phải khớp Cơ Nguyệt Đồng Lương");
+  assert.ok(matched.sayings.some(x => x.id === "phu-co-am-dan-than"), "lá số mẫu phải khớp phú Cơ Âm Dần Thân");
+  for (const item of [...matched.items, ...matched.sayings]) {
+    assert.ok(item.evidence.length > 0 && item.pdfPage > 0);
+    for (const line of item.evidence) {
+      const [star, position] = line.split(" · ");
+      assert.ok(r.palaces.some(p => position === `${p.cung} (${p.dia_chi})` &&
+        [...p.chinh_tinh,...p.phu_tinh].some(s => s.ten.toLocaleLowerCase('vi-VN') === star.toLocaleLowerCase('vi-VN'))), line);
+    }
+  }
+  assert.match(R.renderCach(r), /Mệnh Lý Thiên Cơ/);
 });
 
 test("tài liệu an sao: mọi sao trên lá số đều có cách an kèm ví dụ và vị trí", () => {

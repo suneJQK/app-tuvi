@@ -136,6 +136,16 @@
     <section id="view-cach" class="view">
       <div id="cach-empty" class="card empty">Hãy lập lá số trước.</div>
       <div id="cach-result"></div>
+      <details class="card source-search" id="cach-catalog"><summary>Danh mục cách cục trong các chương của sách Nam phái</summary>
+        <p class="hint">Tra tên các mục được sách đánh số; đây là chỉ mục tự trích, không tự khẳng định khớp lá số.</p>
+        <form id="cach-catalog-form" class="doc-toolbar"><label>Tên cách hoặc sao <input id="cach-catalog-query" type="search" placeholder="Ví dụ: Song Lộc" /></label><button class="btn small-btn" type="submit">Lọc danh mục</button></form>
+        <div id="cach-catalog-results" role="status" aria-live="polite"></div>
+      </details>
+      <details class="card source-search"><summary>Tìm trong lớp chữ của tài liệu Nam phái</summary>
+        <p class="hint">Tìm từ khóa trong chữ trích xuất của tài liệu. Kết quả là trang tham khảo, không tự xác nhận mọi điều kiện khớp lá số; 995/1.000 trang có lớp chữ; 5 trang không có chữ trích xuất và chưa được OCR.</p>
+        <form id="book-search-form" class="doc-toolbar"><label>Từ khóa <input id="book-search-query" type="search" placeholder="Ví dụ: Cơ Lương" /></label><button type="submit" class="btn small-btn">Tìm trong sách</button></form>
+        <div id="book-search-results" role="status" aria-live="polite"></div>
+      </details>
     </section>
 
     <!-- 4. Tài liệu an sao -->
