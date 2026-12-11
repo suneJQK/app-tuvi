@@ -44,6 +44,7 @@ before(async () => {
   const bundle = readBundle();
   const html = indexHTML.replace(/<script[\s\S]*?<\/script>/g, "");
   const dom = new JSDOM(html, { url: "http://localhost/", pretendToBeVisual: true, runScripts: "outside-only" });
+  win?.close();
   win = dom.window;
   globalThis.window = win;
   globalThis.document = win.document;
@@ -60,7 +61,7 @@ before(async () => {
   await waitFor(() => win.document.querySelector("#engine-status").textContent.includes("Sẵn sàng"));
 });
 
-after(() => { /* jsdom tự giải phóng cùng process */ });
+after(() => { win?.close(); });
 
 test("mở app: engine sẵn sàng và mọi mục trong menu chuyển đúng tab", async () => {
   assert.match($("#engine-status").textContent, /Sẵn sàng/);
@@ -81,9 +82,62 @@ test("lập lá số: bàn số 12 cung + dải hạn + chú giải chỉ trong 
   submit($("#form-birth"));
   await waitFor(() => $$("#board .cell").length === 12);
   assert.equal($$("#board .cell").length, 12);
+  const labels = $$("#board .cell .luu-thoi").map((el) => el.textContent.trim());
+  assert.equal(labels.length, 12);
+  assert.equal(new Set(labels).size, 12);
+  assert.ok(labels.includes("LT TÝ") && labels.includes("LT HỢI"));
   assert.ok($("#han-strip-slot").innerHTML.includes("ĐV"));
   assert.ok($("#la-so-result").innerHTML.includes("board-legend"));
+  assert.match($("#board .center-info").textContent, /Cân lượng/);
+  assert.match($("#board .center-info").textContent, /Lai nhân cung/);
+  assert.equal($$("#board .c-name small").length, 1);
+  assert.match($("#birth-calculation details").textContent, /Cân lượng.*năm.*tháng.*ngày.*giờ/s);
+  assert.match($("#birth-calculation details").textContent, /Tháng nhuận/);
+  assert.equal($("#birth-calculation a").href, "https://tracuutuvi.com/cach-tinh-can-luong-chi.html");
   assert.ok(!$("#la-so-result").innerHTML.includes("an-sao-index"), "tab Lá số không chứa tài liệu an sao");
+});
+
+test("Lưu thời tự hiện trên lá số, cập nhật khi sang canh và cho phép chọn thủ công", () => {
+  const RealDate = globalThis.Date;
+  const base = new RealDate(); base.setHours(0, 59, 0, 0);
+  let now = base.getTime();
+  globalThis.Date = class extends RealDate {
+    constructor(...args) { super(...(args.length ? args : [now])); }
+    static now() { return now; }
+  };
+  try {
+    click($("#btn-new"));
+    $("#f-ten").value = "Nguyễn Văn A";
+    $("#f-ngay").value = 15; $("#f-thang").value = 8; $("#f-nam").value = 1990;
+    submit($("#form-birth"));
+    assert.equal(JSON.parse(win.localStorage.getItem("tuvi.last.v1")).view.gio_xem, 1);
+    assert.match($("#board .center-info .ci-han").textContent, /Tý · tự động/);
+    assert.match($("#han-strip-slot").textContent, /LT.*giờ Tý · tự động/s);
+    assert.ok($("#board .luu-line b.cur"));
+    now += 60_000; // 01:00, sang giờ Sửu
+    win.dispatchEvent(new win.Event("focus"));
+    assert.equal(JSON.parse(win.localStorage.getItem("tuvi.last.v1")).view.gio_xem, 2);
+    assert.match($("#board .center-info .ci-han").textContent, /Sửu · tự động/);
+    click($('.fn[data-view="view-van"]'));
+    const quick = $("#quick-gio"); quick.value = "5";
+    quick.dispatchEvent(new win.Event("change", { bubbles: true }));
+    now += 2 * 60 * 60 * 1000;
+    win.dispatchEvent(new win.Event("focus"));
+    assert.equal($("#quick-gio").value, "5", "giờ thủ công không tự đổi");
+    assert.equal(JSON.parse(win.localStorage.getItem("tuvi.last.v1")).view.gio_tu_dong, false);
+    click($("[data-gio-auto]"));
+    assert.equal($("#quick-gio").value, "3");
+    assert.equal(JSON.parse(win.localStorage.getItem("tuvi.last.v1")).view.gio_tu_dong, true);
+    $("#v-date").value = "2020-05-20";
+    submit($("#form-view"));
+    now += 2 * 60 * 60 * 1000;
+    win.dispatchEvent(new win.Event("focus"));
+    assert.equal($("#v-date").value, "2020-05-20", "không tự đổi ngày người dùng chọn");
+    assert.equal($("#quick-gio").value, "4");
+  } finally {
+    globalThis.Date = RealDate;
+    win.dispatchEvent(new win.Event("focus"));
+  }
 });
 
 test("Lưu thời: chọn giờ xem bằng ô chọn nhanh và bằng ô giờ của form Vận hạn", async () => {
@@ -150,6 +204,43 @@ test("lưu hồ sơ và mở lại hồ sơ", async () => {
   assert.equal($("#f-ten").value, "Nguyễn Văn A");
 });
 
+test("lưu hồ sơ không tự xóa khi đã có 50 hồ sơ và báo lỗi nếu bộ nhớ đầy", () => {
+  const key = "tuvi.profiles.v1";
+  const original = win.localStorage.getItem(key);
+  const current = JSON.parse(win.localStorage.getItem("tuvi.last.v1")).birth;
+  const profiles = Array.from({ length: 50 }, (_, i) => ({
+    label: `Hồ sơ ${i}`, birth: { ...current, ten: `Hồ sơ ${i}` }, savedAt: i,
+  }));
+  win.localStorage.setItem(key, JSON.stringify(profiles));
+  click($("#btn-save-bar"));
+  let saved = JSON.parse(win.localStorage.getItem(key));
+  assert.equal(saved.length, 51);
+  assert.ok(saved.some((p) => p.label === "Hồ sơ 49"));
+
+  const storageProto = Object.getPrototypeOf(win.localStorage);
+  const setItem = storageProto.setItem;
+  storageProto.setItem = () => { throw new win.DOMException("full", "QuotaExceededError"); };
+  try {
+    click($("#btn-save-bar"));
+    assert.ok($("#toast").classList.contains("error"));
+    assert.match($("#toast").textContent, /Không lưu được hồ sơ/);
+    assert.equal(JSON.parse(win.localStorage.getItem(key)).length, 51);
+  } finally {
+    storageProto.setItem = setItem;
+    if (original === null) win.localStorage.removeItem(key);
+    else win.localStorage.setItem(key, original);
+  }
+});
+
+test("cảnh báo khi lập lá số có ngày sinh trong tương lai", () => {
+  click($("#btn-new"));
+  $("#f-ngay").value = 1; $("#f-thang").value = 1; $("#f-nam").value = 2199;
+  submit($("#form-birth"));
+  assert.ok($("#toast").classList.contains("error"));
+  assert.match($("#toast").textContent, /trước ngày sinh.*tương lai/);
+  click($("#btn-form-close"));
+});
+
 test("tài liệu an sao là mục riêng, chọn sao hiện cách an", async () => {
   click($('.fn[data-view="view-an-sao"]'));
   await wait(50);
@@ -160,12 +251,27 @@ test("tài liệu an sao là mục riêng, chọn sao hiện cách an", async ()
   assert.ok(detail && detail.textContent.includes("Cách an sao Tử vi"));
   assert.ok(detail.textContent.includes("Công thức") && detail.textContent.includes("Vị trí đang an"));
 
-  // chạm sao trên bàn số cũng mở đúng tài liệu ở mục riêng
+  // Chạm sao trên bàn số chỉ chọn cung, không chuyển tới tài liệu an sao.
   click($('.fn[data-view="view-la-so"]'));
   await wait(50);
-  click($('#board [data-star="Lộc tồn"]'));
-  await waitFor(() => $(".view.active")?.id === "view-an-sao");
-  assert.ok($("#an-sao-detail")?.textContent.includes("Lộc tồn"));
+  const star = $("#board .cell .sc");
+  assert.ok(star && !star.hasAttribute("data-star") && !star.hasAttribute("tabindex"));
+  click(star);
+  assert.equal($(".view.active")?.id, "view-la-so");
+  assert.ok($("#board .center-palace"));
+  const centerStar = $("#board .center-palace .cp-sec span");
+  if (centerStar) click(centerStar);
+  assert.equal($(".view.active")?.id, "view-la-so");
+  assert.ok(!$("#board [data-star]"));
+
+  // Danh bạ sao vẫn mở được tài liệu như trước.
+  click($('.fn[data-view="view-sao"]'));
+  const directoryStar = $("#sao-list [data-an-sao]");
+  assert.ok(directoryStar);
+  const name = directoryStar.dataset.anSao;
+  click(directoryStar);
+  assert.equal($(".view.active")?.id, "view-an-sao");
+  assert.ok($("#an-sao-detail")?.textContent.includes(name));
 });
 
 test("nút Lá số mới mở form trống", async () => {
@@ -173,4 +279,238 @@ test("nút Lá số mới mở form trống", async () => {
   await wait(50);
   assert.ok(!$("#form-birth").classList.contains("hidden"));
   assert.equal($("#f-ten").value, "");
+});
+
+test("menu tạo lá số mới và lựa chọn tháng nhuận", async () => {
+  click($('.fn[data-view="new"]'));
+  assert.equal($("#f-ten").value, "");
+  assert.ok($("#f-nhuan-label").classList.contains("hidden"));
+  $("#f-lich").value = "am";
+  $("#f-lich").dispatchEvent(new win.Event("change", { bubbles: true }));
+  assert.ok(!$("#f-nhuan-label").classList.contains("hidden"));
+  $("#f-nhuan").value = "1";
+  $("#f-ngay").value = 1; $("#f-thang").value = 2; $("#f-nam").value = 2023;
+  submit($("#form-birth"));
+  assert.match($("#birth-text").textContent, /nhuận/);
+  assert.equal(JSON.parse(win.localStorage.getItem("tuvi.last.v1")).birth.thang_nhuan, true);
+});
+
+test("không báo thành công nếu tính hạn thất bại", () => {
+  click($('.fn[data-view="view-van"]'));
+  const previous = $("#v-date").value;
+  $("#v-date").value = "9999-12-31";
+  submit($("#form-view"));
+  assert.equal($("#v-date").value, previous);
+  assert.ok($("#toast").classList.contains("error"));
+  assert.doesNotMatch($("#toast").textContent, /Đã tính hạn/);
+});
+
+test("mở lại app giữ ngày xem, giờ xem và tháng nhuận đã lưu", async () => {
+  const last = JSON.parse(win.localStorage.getItem("tuvi.last.v1"));
+  last.view = { nam_xem: 2023, thang_xem: 3, ngay_xem: 22, gio_xem: 5 };
+  const html = indexHTML.replace(/<script[\s\S]*?<\/script>/g, "");
+  const dom = new JSDOM(html, { url: "http://localhost/", pretendToBeVisual: true, runScripts: "outside-only" });
+  win?.close();
+  win = dom.window;
+  globalThis.window = win;
+  globalThis.document = win.document;
+  Object.defineProperty(globalThis, "localStorage", { value: win.localStorage, configurable: true });
+  globalThis.HTMLElement = win.HTMLElement;
+  win.scrollTo = () => {};
+  win.localStorage.setItem("tuvi.last.v1", JSON.stringify(last));
+  win.loadPyodide = () => loadPyodide({ indexURL: join(root, "node_modules", "pyodide") + "/" });
+  const fetchStub = async () => ({ ok: true, json: async () => readBundle() });
+  win.fetch = fetchStub;
+  globalThis.fetch = fetchStub;
+  await import(join(root, "web", "js", "app.js") + "?reload=" + Date.now());
+  await waitFor(() => $("#board .cell"));
+  assert.equal($("#v-date").value, "2023-03-22");
+  assert.equal($("#v-gio").value, "5");
+  assert.equal($("#f-nhuan").value, "1");
+  assert.match($("#birth-text").textContent, /nhuận/);
+});
+
+test("lá số cũ có ngày xem sai không làm báo lỗi nạp engine", async () => {
+  const last = JSON.parse(win.localStorage.getItem("tuvi.last.v1"));
+  last.view = { nam_xem: 2022, thang_xem: 1, ngay_xem: 1, gio_xem: null };
+  const html = indexHTML.replace(/<script[\s\S]*?<\/script>/g, "");
+  const dom = new JSDOM(html, { url: "http://localhost/", pretendToBeVisual: true, runScripts: "outside-only" });
+  win?.close();
+  win = dom.window;
+  globalThis.window = win;
+  globalThis.document = win.document;
+  Object.defineProperty(globalThis, "localStorage", { value: win.localStorage, configurable: true });
+  globalThis.HTMLElement = win.HTMLElement;
+  win.scrollTo = () => {};
+  win.localStorage.setItem("tuvi.last.v1", JSON.stringify(last));
+  win.loadPyodide = () => loadPyodide({ indexURL: join(root, "node_modules", "pyodide") + "/" });
+  const fetchStub = async () => ({ ok: true, json: async () => readBundle() });
+  win.fetch = fetchStub;
+  globalThis.fetch = fetchStub;
+  await import(join(root, "web", "js", "app.js") + "?invalid=" + Date.now());
+  await waitFor(() => $("#toast").textContent.includes("Không mở được lá số"));
+  assert.match($("#engine-status").textContent, /Sẵn sàng/);
+  assert.match($("#toast").textContent, /trước ngày sinh/);
+});
+
+test("bộ nhớ đầy vẫn vẽ lá số mới nhất và cảnh báo không lưu", async () => {
+  click($("#btn-new"));
+  $("#f-ten").value = "Lá số mới khi đầy";
+  $("#f-ngay").value = 10; $("#f-thang").value = 4; $("#f-nam").value = 1992;
+  const proto = Object.getPrototypeOf(win.localStorage), original = proto.setItem;
+  proto.setItem = () => { throw new win.DOMException("full", "QuotaExceededError"); };
+  try {
+    submit($("#form-birth"));
+    assert.match($("#birth-text").textContent, /Lá số mới khi đầy/);
+    assert.match($("#board .center-info").textContent, /Lá số mới khi đầy/);
+    assert.match($("#toast").textContent, /không lưu được lá số gần nhất/);
+    assert.ok($("#toast").classList.contains("error"));
+    click($("#board .cell"));
+    assert.ok($("#board .center-palace"));
+    assert.match($("#birth-text").textContent, /Lá số mới khi đầy/);
+    click($('.fn[data-view="view-van"]'));
+    const quick = $("#quick-gio");
+    quick.value = "2";
+    quick.dispatchEvent(new win.Event("change", { bubbles: true }));
+    assert.equal($("#v-gio").value, "2");
+    assert.match($("#toast").textContent, /không lưu được lá số gần nhất/);
+  } finally { proto.setItem = original; }
+});
+
+test("mở lại lá số tự động đồng bộ canh giờ theo đồng hồ mới", async () => {
+  const last = JSON.parse(win.localStorage.getItem("tuvi.last.v1"));
+  last.view = { nam_xem: 2025, thang_xem: 5, ngay_xem: 20, gio_xem: 1, gio_tu_dong: true };
+  const html = indexHTML.replace(/<script[\s\S]*?<\/script>/g, "");
+  const dom = new JSDOM(html, { url: "http://localhost/", pretendToBeVisual: true, runScripts: "outside-only" });
+  win?.close();
+  win = dom.window;
+  globalThis.window = win;
+  globalThis.document = win.document;
+  Object.defineProperty(globalThis, "localStorage", { value: win.localStorage, configurable: true });
+  globalThis.HTMLElement = win.HTMLElement;
+  win.scrollTo = () => {};
+  win.localStorage.setItem("tuvi.last.v1", JSON.stringify(last));
+  win.loadPyodide = () => loadPyodide({ indexURL: join(root, "node_modules", "pyodide") + "/" });
+  const fetchStub = async () => ({ ok: true, json: async () => readBundle() });
+  win.fetch = fetchStub; globalThis.fetch = fetchStub;
+  const RealDate = globalThis.Date;
+  const now = new RealDate(); now.setHours(15, 0, 0, 0);
+  globalThis.Date = class extends RealDate {
+    constructor(...args) { super(...(args.length ? args : [now.getTime()])); }
+    static now() { return RealDate.now(); }
+  };
+  try {
+    await import(join(root, "web", "js", "app.js") + "?auto=" + Date.now());
+    await waitFor(() => $("#board .cell"));
+    assert.equal($("#v-date").value, "2025-05-20");
+    assert.equal($("#v-gio").value, "9");
+    assert.match($("#board .ci-han").textContent, /Thân · tự động/);
+  } finally { globalThis.Date = RealDate; }
+});
+
+test("phi hóa: chạm cung để xem đường đi ra, đi vào, cả hai và truy", async () => {
+  click($('.fn[data-view="view-la-so"]'));
+  const wrap = $("#board-wrap");
+  Object.defineProperty(wrap, "clientWidth", { configurable: true, value: 640 });
+  Object.defineProperty(wrap, "clientHeight", { configurable: true, value: 640 });
+  const realRect = win.HTMLElement.prototype.getBoundingClientRect;
+  win.HTMLElement.prototype.getBoundingClientRect = function() {
+    if (this === wrap) return {left: 0, top: 0, width: 640, height: 640};
+    if (this.classList.contains("cell")) {
+      const cells = $$("#board .cell"), i = cells.indexOf(this);
+      return {left: (i % 4) * 150, top: Math.floor(i / 4) * 150, width: 140, height: 140};
+    }
+    return realRect.call(this);
+  };
+  const change = (id, value) => { const el = $(id); el.value = value; el.dispatchEvent(new win.Event("change", {bubbles: true})); };
+  try {
+    click($("#btn-phi"));
+    assert.equal($("#btn-phi").getAttribute("aria-expanded"), "true");
+    assert.equal($("#phi-source").value, "Mệnh");
+    assert.equal($("#board .cell.selected").dataset.cung, "Mệnh");
+    assert.equal($("#phi-direction").value, "out");
+    assert.equal($("#phi-table").value, "luong");
+    change("#phi-table", "current");
+    assert.equal($("#phi-table").value, "current");
+    change("#phi-table", "luong");
+    assert.equal($("#phi-table").value, "luong");
+    assert.match($("#phi-panel-slot").textContent, /Canh Khoa Thiên Đồng/);
+    $("details[data-study=overview]").open = true;
+    $("details[data-study=allocation]").open = true;
+    $("details[data-study=the-dung]").open = true;
+    change("#phi-dung", "Tài bạch");
+    assert.equal($("details[data-study=allocation]").open, true);
+    assert.match($("details[data-study=allocation]").textContent, /khớp ví dụ Bruce Lee/);
+    assert.equal($("#phi-dung").value, "Tài bạch");
+    assert.equal($("details[data-study=the-dung]").open, true);
+    assert.match($("details[data-study=the-dung]").textContent, /dấu vết đôi một/);
+    $("details[data-study=meetings]").open = true;
+    change("#phi-scheme", "2");
+    assert.equal($("#phi-scheme").value, "2");
+    assert.equal($("details[data-study=meetings]").open, true);
+    $("details[data-study=dictionary]").open = true;
+    change("#phi-symbol", "12");
+    assert.match($("details[data-study=dictionary]").textContent, /Phát sinh, có duyên/);
+    assert.equal($("details[data-study=dictionary]").open, true);
+    change("#phi-table", "current");
+    click($("#phi-panel-slot [data-doc-page='11']"));
+    assert.equal($(".view.active").id, "view-tai-lieu");
+    click($('.fn[data-view="view-la-so"]'));
+    assert.equal($$("#phi-lines .phi-path").length, 4);
+    assert.equal($$("#board-lines line").length, 0, "không chồng đường tam hợp và phi hóa");
+    assert.equal($$("#phi-panel-slot .phi-warning").length, 0);
+
+    const target = $$("#board .cell").find((el) => el.dataset.cung !== "Mệnh").dataset.cung;
+    click($$("#board .cell").find((el) => el.dataset.cung === target));
+    assert.equal($("#phi-source").value, target);
+    assert.equal($$("#phi-lines .phi-path").length, 4);
+    change("#phi-direction", "in");
+    const incoming = $$("#phi-lines .phi-path").length;
+    assert.equal($$("#phi-panel-slot .phi-list > li").length, incoming);
+    assert.ok($$("#phi-lines .phi-incoming").length > 0);
+    assert.match($("#phi-panel-slot").textContent, /Đi vào/);
+    change("#phi-direction", "both");
+    const both = $$("#phi-lines .phi-path").length;
+    assert.ok(both >= incoming && both >= 4);
+    change("#phi-kind", "Kỵ");
+    assert.ok($$("#phi-lines .phi-path").length <= both);
+    assert.ok($$("#phi-panel-slot .phi-list li b").every((el) => el.textContent === "Kỵ"));
+
+    change("#phi-source", "Mệnh");
+    assert.equal($("#board .cell.selected").dataset.cung, "Mệnh", "chọn trong bộ lọc cũng đánh dấu trên lá số");
+    const keyboardTarget = $$("#board .cell").find((el) => el.dataset.cung !== "Mệnh");
+    const keyboardName = keyboardTarget.dataset.cung;
+    keyboardTarget.dispatchEvent(new win.KeyboardEvent("keydown", {key:"Enter", bubbles:true}));
+    assert.equal($("#phi-source").value, keyboardName, "chọn bằng bàn phím đồng bộ phi hóa");
+    change("#phi-source", "all"); change("#phi-kind", "all");
+    assert.equal($$("#phi-lines .phi-path").length, 48, "vẫn có thể chọn toàn đồ");
+    assert.equal($("#phi-direction").disabled, true);
+    change("#phi-kind", "truy-loc");
+    change("#phi-source", "Mệnh");
+    assert.match($("#phi-panel-slot").textContent, /Giáo trình Phi Tinh Lương phái bản nội bộ/);
+    assert.match($("#phi-panel-slot .phi-list").textContent, /Căn cứ tại điểm nhận.*Mệnh phi Hóa Lộc/s);
+    assert.match($("#phi-panel-slot .phi-list").textContent, /Điểm dừng/);
+    change("#phi-source", "Năm sinh");
+    assert.match($("#phi-panel-slot .phi-list").textContent, /Năm sinh/);
+    change("#phi-kind", "all");
+    assert.equal($("#phi-source").value, "none");
+    assert.equal($$("#phi-lines .phi-path").length, 0);
+
+    const cell = $("#board .cell"); const name = cell.dataset.cung; click(cell);
+    assert.equal($("#phi-source").value, name);
+    click($("#board .cell.selected"));
+    assert.equal($("#phi-source").value, "none");
+    assert.equal($$("#phi-lines .phi-path").length, 0);
+    click($("#board .cell"));
+    assert.equal($$("#board-lines line").length, 0);
+    // Lập lá số khác khi chế độ phi hóa đang mở không được giữ nguồn của lá số cũ.
+    $("#f-ngay").value = 15; $("#f-thang").value = 8; $("#f-nam").value = 1990; $("#f-lich").value = "duong";
+    submit($("#form-birth"));
+    assert.equal($("#phi-source").value, "Mệnh", $("#toast").textContent);
+    assert.equal($("#board .cell.selected").dataset.cung, "Mệnh");
+    click($("[data-phi-close]"));
+    assert.equal($$("#phi-lines .phi-path").length, 0);
+    assert.ok($$("#board-lines line").length > 0, "đóng phi hóa khôi phục tam hợp/xung chiếu");
+    assert.equal($("#btn-phi").getAttribute("aria-expanded"), "false");
+  } finally { win.HTMLElement.prototype.getBoundingClientRect = realRect; }
 });

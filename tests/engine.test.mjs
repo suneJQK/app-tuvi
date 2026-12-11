@@ -6,6 +6,7 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadPyodide } from "pyodide";
+import { JSDOM } from "jsdom";
 import { createEngine } from "../web/js/engine.js";
 import * as R from "../web/js/render.js";
 
@@ -188,9 +189,9 @@ test("tài liệu an sao: mọi sao trên lá số đều có cách an kèm ví 
   const hoa = r.an_sao.filter((d) => ["Hóa lộc", "Hóa quyền", "Hóa khoa", "Hóa kỵ"].includes(d.ten));
   assert.equal(hoa.length, 4);
   assert.ok(hoa.every((d) => d.he === "Tứ Hóa" && d.cong_thuc.includes("Giáp")));
-  // chạm sao trên bàn số mở được tài liệu
+  // Sao trên lá số không còn là liên kết sang tài liệu.
   const board = R.renderBoard(r, "Mệnh");
-  assert.ok(board.includes('data-star="Tử vi"'));
+  assert.ok(!board.includes("data-star="));
   const detail = R.renderAnSaoDetail(r, "Tử vi");
   assert.ok(detail.includes("Cách an sao Tử vi") && detail.includes("as-formula") && detail.includes("Vị trí đang an"));
   const index = R.renderAnSaoIndex(r);
@@ -238,7 +239,24 @@ test("sao trên bàn: chính tinh riêng, sao tốt bên trái, hung tinh bên p
   assert.ok(cung.includes("Chính tinh:") && cung.includes("Sao tốt (") && cung.includes("Hung tinh ("));
   assert.ok(R.renderBoard(r, "Mệnh").includes("center-palace"));
   const strip = R.renderHanStrip(r);
-  assert.ok(strip.includes("ĐV") && strip.includes("LNg") && strip.includes("LT"));
+  assert.ok(strip.includes("ĐV") && strip.includes("Lưu nguyệt") && strip.includes("LT"));
+});
+
+test("nhãn hạn viết đầy đủ trên cung và dải hạn, giữ nguyên LNĐV", () => {
+  const r = engine.tinhLaSo({ ...BIRTH_1996, nam_xem: 2026, thang_xem: 2, ngay_xem: 17, gio_xem: 5 });
+  const tags = R.hanTags(r);
+  const dom = new JSDOM(`<div id="board">${R.renderBoard(r, null)}</div><div id="strip">${R.renderHanStrip(r)}</div>`);
+  const doc = dom.window.document;
+  for (const [key, text] of [["tieu_van", "Tiểu vận"], ["luu_nien_nam", "Lưu niên"], ["luu_nguyet", "Lưu nguyệt"], ["luu_nhat", "Lưu nhật"], ["luu_nien_dai_van", "LNĐV"]]) {
+    const cell = [...doc.querySelectorAll("#board .cell")].find((p) => p.dataset.cung === tags[key]);
+    assert.ok(cell, `không tìm thấy cung ${key}`);
+    assert.ok([...cell.querySelectorAll(".f-dv span")].some((span) => span.textContent === text), `${key}: ${text}`);
+    assert.ok([...doc.querySelectorAll("#strip .han-chip b")].some((b) => b.textContent === text));
+  }
+  for (const old of ["TV", "LN", "LNg", "LNh"]) {
+    assert.ok(![...doc.querySelectorAll("#board .f-dv span, #strip .han-chip b")].some((el) => el.textContent === old));
+  }
+  dom.window.close();
 });
 
 test("trên từng cung hiển thị tháng âm (Lưu nguyệt), ngày âm (Lưu nhật) và giờ (Lưu thời)", () => {
@@ -255,4 +273,234 @@ test("trên từng cung hiển thị tháng âm (Lưu nguyệt), ngày âm (Lưu
   const html = R.renderBoard(r, "Mệnh");
   assert.equal((html.match(/class="luu-line"/g) || []).length, 12);
   assert.ok(html.includes("c-name") && html.includes("c-canchi"));
+});
+
+test("đủ LT TÝ đến LT HỢI ở đúng 12 cung, kể cả khi không chọn giờ", () => {
+  for (const gio of [null, 5]) {
+    const r = engine.tinhLaSo({ ...BIRTH_1996, nam_xem: 2026, thang_xem: 2, ngay_xem: 4, gio_xem: gio });
+    const hours = r.han.luu_thoi.bang;
+    assert.equal(hours[0].cung_ten, "Mệnh");
+    const dom = new JSDOM(`<div id="board">${R.renderBoard(r, null)}</div>`);
+    const doc = dom.window.document;
+    const markers = [...doc.querySelectorAll("#board .cell .luu-thoi")];
+    assert.equal(markers.length, 12);
+    assert.equal(doc.querySelector('[data-cung="Mệnh"] .luu-thoi').textContent.trim(), "LT TÝ");
+    for (const [i, item] of hours.entries()) {
+      const cell = [...doc.querySelectorAll("#board .cell")].find((p) => p.dataset.cung === item.cung_ten);
+      const label = cell.querySelector(".luu-thoi");
+      assert.equal(label.textContent.trim(), `LT ${R.CHI[i].toLocaleUpperCase("vi-VN")}`);
+      assert.equal(!!label.querySelector("b.cur"), gio === i + 1);
+      const first = r.palaces.find((p) => p.cung === hours[0].cung_ten);
+      const current = r.palaces.find((p) => p.cung === item.cung_ten);
+      assert.equal(current.cung_so, (first.cung_so - 1 + i) % 12 + 1);
+    }
+    dom.window.close();
+  }
+});
+
+test("ngày âm hợp lệ, ngày âm sai và tháng nhuận được phân biệt", () => {
+  const base = { ...BIRTH, duong_lich: false, nam: 2023, thang: 2, nam_xem: 2026, thang_xem: 2, ngay_xem: 17 };
+  const last = engine.tinhLaSo({ ...base, ngay: 30 });
+  assert.deepEqual(last.birth.duong_lich_ngay, { ngay: 21, thang: 3, nam: 2023 });
+  assert.throws(() => engine.tinhLaSo({ ...base, ngay: 31 }), /âm lịch không hợp lệ/);
+  assert.throws(() => engine.tinhLaSo({ ...base, ngay: 30, thang_nhuan: true }), /âm lịch không hợp lệ/);
+  assert.throws(() => engine.tinhLaSo({ ...base, ngay: 1, nam: 2024, thang_nhuan: true }), /âm lịch không hợp lệ/);
+  const regular = engine.tinhLaSo({ ...base, ngay: 1 });
+  const leap = engine.tinhLaSo({ ...base, ngay: 1, thang_nhuan: true });
+  const equivalent = engine.tinhLaSo({ ...base, ngay: 22, thang: 3, duong_lich: true });
+  assert.deepEqual(regular.birth.duong_lich_ngay, { ngay: 20, thang: 2, nam: 2023 });
+  assert.deepEqual(leap.birth.duong_lich_ngay, { ngay: 22, thang: 3, nam: 2023 });
+  assert.equal(leap.birth.am_lich.nhuan, true);
+  assert.equal(equivalent.birth.am_lich.nhuan, true);
+  assert.equal(leap.birth.can_chi_ngay, equivalent.birth.can_chi_ngay);
+  assert.equal(leap.chart.thien_ban.gio_sinh, equivalent.chart.thien_ban.gio_sinh);
+  assert.deepEqual(leap.palaces, equivalent.palaces);
+  assert.match(R.renderSummaryCenter(leap), /nhuận/);
+});
+
+test("tháng âm thường và tháng nhuận liền kề có số ngày riêng", () => {
+  const r = engine.tinhLaSo({ ...BIRTH_1996, nam_xem: 2023, thang_xem: 2, ngay_xem: 20 });
+  assert.equal(r.han.luu_nhat.bang.length, 30);
+  assert.equal(r.han.luu_nhat.bang.at(-1).duong, "2023-03-21");
+  const leap = engine.tinhLaSo({ ...BIRTH_1996, nam_xem: 2023, thang_xem: 3, ngay_xem: 22, thang_lich: { nam: 2023, thang: 3 } });
+  assert.equal(leap.han.luu_nhat.bang.length, 29);
+  assert.equal(leap.han.luu_nhat.thang_nhuan, true);
+  assert.equal(leap.han.luu_nhat.bang.at(-1).duong, "2023-04-19");
+  assert.match(R.renderLichThang(leap), /nhuận/);
+  assert.match(R.renderLuuBang(leap), /tháng 2 nhuận/);
+});
+
+test("trẻ chưa vào đại vận vẫn lập được lá số", () => {
+  const r = engine.tinhLaSo({ ...BIRTH, ngay: 1, thang: 1, nam: 2025, nam_xem: 2026, thang_xem: 2, ngay_xem: 17 });
+  assert.equal(r.palaces.length, 12);
+  assert.equal(r.van.dai_van_hien_tai, null);
+  assert.equal(r.van.rows.length, 0);
+  assert.ok(r.han.luu_nhat);
+});
+
+test("cùng ngày sinh trước Tết nhập dương và âm cho cùng tuổi và vận hạn", () => {
+  const solar = { ...BIRTH, ngay: 1, thang: 1, nam: 1990, duong_lich: true };
+  const lunar = { ...BIRTH, ngay: 5, thang: 12, nam: 1989, duong_lich: false };
+  for (const year of [2023, 2024, 2026]) {
+    const view = { nam_xem: year, thang_xem: 11, ngay_xem: 1, gio_xem: 2 };
+    const a = engine.tinhLaSo({ ...solar, ...view });
+    const b = engine.tinhLaSo({ ...lunar, ...view });
+    assert.equal(a.van.tuoi, year - 1989 + 1);
+    assert.deepEqual(a.van, b.van, `vận hạn năm ${year} phải giống nhau`);
+    assert.deepEqual(a.han.dai_van, b.han.dai_van);
+    assert.deepEqual(a.han.luu_nguyet, b.han.luu_nguyet);
+  }
+});
+
+test("cột lịch đúng thứ cho mọi ngày, bao gồm Chủ nhật đầu tháng", () => {
+  for (const [year, month] of [[2026, 11], [2026, 2], [2024, 2], [2025, 12]]) {
+    const r = engine.tinhLaSo({ ...BIRTH, ...VIEW, thang_lich: { nam: year, thang: month } });
+    for (const week of r.han.lich_thang.tuan) {
+      week.forEach((day, col) => { if (day) assert.equal(day.thu, col, `${day.duong}: sai cột`); });
+    }
+    if (year === 2026 && month === 11) assert.equal(r.han.lich_thang.tuan[0][0].ngay, 1);
+  }
+});
+
+test("giải thích Ngũ Thử Độn khớp Can giờ Tý", () => {
+  const r = engine.tinhLaSo({ ...BIRTH_1996, nam_xem: 2026, thang_xem: 2, ngay_xem: 17, gio_xem: 1 });
+  assert.match(r.han.luu_nhat.can_chi, /^Nhâm /);
+  assert.equal(r.han.luu_thoi.gio_label, "Canh Tý");
+  assert.match(r.han.cach_tinh[5].noi_dung, /Đinh\/Nhâm khởi Canh Tý/);
+  assert.doesNotMatch(R.renderCachTinh(r), /cùng Can với ngày/);
+});
+
+test("ngày xem trước ngày sinh hoặc năm xem trước năm sinh bị từ chối", () => {
+  const born = { ...BIRTH, ngay: 20, thang: 5, nam: 2025 };
+  assert.throws(() => engine.tinhLaSo({ ...born, nam_xem: 2025, thang_xem: 5, ngay_xem: 19 }), /trước ngày sinh/);
+  assert.throws(() => engine.tinhLaSo({ ...born, nam_xem: 2024, thang_xem: null, ngay_xem: null }), /trước ngày sinh/);
+  const r = engine.tinhLaSo({ ...born, nam_xem: 2025, thang_xem: 5, ngay_xem: 20 });
+  assert.equal(r.palaces.length, 12);
+});
+
+test("mặc định năm xem theo năm dương của ngày sinh âm trước Tết", () => {
+  const r = engine.tinhLaSo({ ...BIRTH, ngay: 5, thang: 12, nam: 1989, duong_lich: false });
+  assert.equal(r.chart.viewing.year, 1990);
+  assert.equal(r.van.tuoi, 2);
+});
+
+test("cân lượng cộng đủ năm, tháng, ngày, giờ âm và hiển thị từng thành phần", () => {
+  const input = { ...BIRTH, ngay: 1, thang: 1, nam: 1984, duong_lich: false, gio_sinh: "Tý", ...VIEW };
+  const r = engine.tinhLaSo(input);
+  assert.equal(r.summary.can_chi_nam, "Giáp Tý");
+  assert.deepEqual(r.summary.can_luong_chi_tiet, { nam: 12, thang: 6, ngay: 5, gio: 16, tong_chi: 39, text: "3 lượng 9 chỉ" });
+  assert.equal(r.summary.can_luong, "3 lượng 9 chỉ");
+  const html = R.renderBirthCalculation(r);
+  assert.match(html, /12 chỉ/); assert.match(html, /39 chỉ/);
+  const viDu = engine.tinhLaSo({ ...input, ngay: 24, thang: 10, nam: 2000, gio_sinh: "Dần" });
+  assert.equal(viDu.summary.can_chi_nam, "Canh Thìn");
+  assert.equal(viDu.summary.can_luong, "4 lượng 6 chỉ");
+  const khacGio = engine.tinhLaSo({ ...input, gio_sinh: "Sửu" });
+  assert.equal(khacGio.summary.can_luong, "2 lượng 9 chỉ");
+  const khacGioiVaNamXem = engine.tinhLaSo({ ...input, gioi_tinh: "Nữ", nam_xem: 2030, thang_xem: 1, ngay_xem: 1 });
+  assert.deepEqual(khacGioiVaNamXem.summary.can_luong_chi_tiet, r.summary.can_luong_chi_tiet);
+});
+
+test("cân lượng tương đương cho cùng ngày nhập dương, âm và tháng nhuận", () => {
+  for (const [day, month, year, ld, lm, ly, leap] of [[1, 1, 1990, 5, 12, 1989, false], [22, 3, 2023, 1, 2, 2023, true]]) {
+    const base = { ...BIRTH, ...VIEW, gio_sinh: "Tý" };
+    const solar = engine.tinhLaSo({ ...base, ngay: day, thang: month, nam: year, duong_lich: true });
+    const lunar = engine.tinhLaSo({ ...base, ngay: ld, thang: lm, nam: ly, duong_lich: false, thang_nhuan: leap });
+    assert.deepEqual(solar.summary.can_luong_chi_tiet, lunar.summary.can_luong_chi_tiet);
+    assert.deepEqual(solar.summary.lai_nhan_chi_tiet, lunar.summary.lai_nhan_chi_tiet);
+    if (leap) {
+      assert.equal(lunar.birth.am_lich.nhuan, true);
+      const regular = engine.tinhLaSo({ ...base, ngay: ld, thang: lm, nam: ly, duong_lich: false, thang_nhuan: false });
+      assert.deepEqual(lunar.summary.can_luong_chi_tiet, regular.summary.can_luong_chi_tiet);
+      assert.match(R.renderBirthCalculation(lunar), /tháng 2 nhuận âm/);
+    }
+  }
+});
+
+test("Lai nhân cung ứng với Can năm và duy nhất một nhãn Thân trên bàn", () => {
+  const expected = ["Tuất", "Dậu", "Thân", "Mùi", "Ngọ", "Tỵ", "Thìn", "Mão", "Dần", "Hợi"];
+  for (let i = 0; i < 10; i++) {
+    const r = engine.tinhLaSo({ ...BIRTH, ...VIEW, ngay: 1, thang: 1, nam: 1984 + i, duong_lich: false });
+    const lai = r.summary.lai_nhan_chi_tiet;
+    assert.equal(lai.dia_chi, expected[i]);
+    assert.equal(lai.can_chi.split(" ")[0], r.summary.can_chi_nam.split(" ")[0]);
+    assert.equal(r.palaces.find((p) => p.dia_chi === lai.dia_chi).cung, lai.cung);
+    assert.ok(R.renderSummaryCenter(r).includes(lai.cung));
+    const board = R.renderBoard(r, null);
+    assert.equal((board.match(/‹Thân›/g) || []).length, 1);
+    assert.equal((board.match(/class="flag than"/g) || []).length, 0);
+  }
+});
+
+test("Quan Phù vòng Thái Tuế và Quan Phủ vòng Bác Sĩ riêng biệt cả khi đồng cung", () => {
+  for (const input of [
+    { ngay: 1, thang: 1, nam: 1986, duong_lich: false, gio_sinh: "Tý", gioi_tinh: "Nữ" },
+    { ngay: 15, thang: 8, nam: 1990, duong_lich: true, gio_sinh: "Ngọ", gioi_tinh: "Nam" },
+  ]) {
+    const r = engine.tinhLaSo({ ...BIRTH, ...VIEW, ...input });
+    const phu = r.an_sao.find((d) => d.ten === "Quan phủ");
+    const phuThaiTue = r.an_sao.find((d) => d.ten === "Quan phù");
+    assert.match(phu.he, /Bác Sĩ/); assert.match(phuThaiTue.he, /Thái Tuế/);
+    for (const doc of [phu, phuThaiTue]) {
+      assert.equal(doc.vi_tri.length, 1);
+      const p = r.palaces.find((p) => p.cung === doc.vi_tri[0].cung);
+      assert.ok(p.phu_tinh.some((s) => s.ten === doc.ten));
+      assert.equal(r.sao.find((s) => s.ten === doc.ten).cung[0].cung, p.cung);
+      assert.ok(R.renderAnSaoDetail(r, doc.ten).includes(doc.he));
+    }
+    if (input.nam === 1986) {
+      assert.equal(phu.vi_tri[0].cung, phuThaiTue.vi_tri[0].cung);
+      const board = R.renderBoard(r, null);
+      assert.match(board, /Quan phủ/); assert.match(board, /Quan phù/);
+    } else assert.notEqual(phu.vi_tri[0].cung, phuThaiTue.vi_tri[0].cung);
+  }
+});
+
+test("vòng Tràng Sinh đủ thứ tự, tài liệu và danh bạ khớp bàn số cho cả hai chiều", () => {
+  const names = ["Tràng sinh", "Mộc dục", "Quan đới", "Lâm quan", "Đế vượng", "Suy", "Bệnh", "Tử", "Mộ", "Tuyệt", "Thai", "Dưỡng"];
+  for (const gender of ["Nam", "Nữ"]) {
+    const r = engine.tinhLaSo({ ...BIRTH, ...VIEW, gioi_tinh: gender });
+    const start = r.palaces.find((p) => p.trang_sinh === names[0]);
+    const direction = gender === "Nam" ? 1 : -1; // Canh là can dương
+    for (const [i, name] of names.entries()) {
+      const p = r.palaces.find((p) => p.cung_so === (start.cung_so - 1 + direction * i + 120) % 12 + 1);
+      assert.equal(p.trang_sinh, name, `${name}: ${gender}`);
+      const doc = r.an_sao.find((d) => d.ten === name);
+      assert.equal(doc.vi_tri[0].cung, p.cung);
+      assert.ok(doc.vi_du.includes(`Tràng Sinh tại ${start.dia_chi}`));
+      assert.ok(r.sao.some((s) => s.ten === name && s.cung[0].cung === p.cung));
+    }
+  }
+});
+
+test("chưa vào Đại vận vẫn tính và hiển thị Tiểu vận, Lưu niên năm", () => {
+  const r = engine.tinhLaSo({ ...BIRTH, ngay: 1, thang: 1, nam: 2026, gio_sinh: "Tý", nam_xem: 2026, thang_xem: 12, ngay_xem: 5 });
+  assert.equal(r.van.dai_van_hien_tai, null);
+  assert.ok(r.han.tieu_van.cung && r.han.luu_nien.cung_nam_ten);
+  assert.equal(R.hanTags(r).tieu_van, r.han.tieu_van.cung);
+  assert.equal(R.hanTags(r).luu_nien_nam, r.han.luu_nien.cung_nam_ten);
+  assert.ok(R.renderHanCards(r).includes(r.han.tieu_van.cung));
+  assert.ok(R.renderHanStrip(r).includes(r.han.luu_nien.cung_nam_ten));
+});
+
+test("Tứ trụ và năm sinh hiển thị nhất quán khi nhập cùng ngày âm, dương", () => {
+  for (const [day, month, year, ld, lm, ly, leap] of [[1, 1, 1990, 5, 12, 1989, false], [22, 3, 2023, 1, 2, 2023, true]]) {
+    const solar = engine.tinhLaSo({ ...BIRTH, ...VIEW, ngay: day, thang: month, nam: year, duong_lich: true });
+    const lunar = engine.tinhLaSo({ ...BIRTH, ...VIEW, ngay: ld, thang: lm, nam: ly, duong_lich: false, thang_nhuan: leap });
+    assert.deepEqual(lunar.chart.van.tu_tru_sinh, solar.chart.van.tu_tru_sinh);
+    assert.deepEqual(lunar.chart.van.tu_tru, solar.chart.van.tu_tru);
+    if (year !== ly) assert.match(R.renderSummaryCenter(lunar), /1990 DL \(1989 AL\)/);
+  }
+});
+
+test("phi hóa lá số thật: đủ 48 đường và vị trí 10 Can bảng Bắc phái", async () => {
+  const { buildPhiHoa } = await import("../web/js/phi-hoa.js");
+  for (let year = 1984; year < 1994; year++) {
+    const result = engine.tinhLaSo({ ...BIRTH, nam: year, ...VIEW });
+    const g = buildPhiHoa(result);
+    assert.deepEqual(g.errors, [], `năm ${year}: ${g.errors.join('; ')}`);
+    assert.equal(g.edges.length, 48);
+    assert.ok(g.edges.every(e => e.to));
+    assert.equal(g.natal.length, 4);
+  }
 });

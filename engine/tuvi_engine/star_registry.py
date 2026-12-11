@@ -16,7 +16,11 @@ TRANSFORMATION_IDS = frozenset(range(92, 96))
 
 
 def normalize_star_name(value: Any) -> str:
-    text = unicodedata.normalize("NFD", str(value or "").strip().casefold())
+    name = unicodedata.normalize("NFC", str(value or "").strip().casefold())
+    # Hai sao khác nhau; bỏ dấu sẽ gộp cả hai thành "quan phu".
+    if name in ("quan phù", "quan phủ"):
+        return name
+    text = unicodedata.normalize("NFD", name)
     return "".join(ch for ch in text if unicodedata.category(ch) != "Mn")
 
 

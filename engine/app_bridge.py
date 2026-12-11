@@ -108,11 +108,12 @@ def cung_of_year(chart: dict[str, Any], year: int) -> dict[str, Any] | None:
 
 
 def all_stars(palace: dict[str, Any]) -> list[dict[str, Any]]:
-    out = list(as_list(palace.get("chinh_tinh"))) + list(as_list(palace.get("phu_tinh")))
-    seen: set[str] = set()
+    out = (list(as_list(palace.get("chinh_tinh"))) + list(as_list(palace.get("phu_tinh")))
+           + list(as_list(palace.get("vong_trang_sinh_data"))))
+    seen: set[Any] = set()
     unique: list[dict[str, Any]] = []
     for star in out:
-        key = star_name(star).casefold()
+        key = star.get("id") if isinstance(star, dict) and star.get("id") is not None else star_name(star).casefold()
         if key and key not in seen:
             seen.add(key)
             unique.append(star)
@@ -164,14 +165,10 @@ def _safe(getter: Any) -> str | None:
         return None
 
 
-def _lunar_to_solar(ld: int, lm: int, ly: int, tz: float) -> tuple[int, int, int]:
+def _lunar_to_solar(ld: int, lm: int, ly: int, tz: float, leap: bool = False) -> tuple[int, int, int]:
     """Âm lịch -> dương lịch (ngày, tháng, năm) bằng lịch của engine."""
-    from tuvi_engine._engine.Lich_HND import L2S
-
-    d, m, y = L2S(int(ld), int(lm), int(ly), 0, tZ=float(tz))[:3]
-    if not (1 <= int(d) <= 31 and 1 <= int(m) <= 12):
-        raise ValueError(f"Âm lịch {ld}/{lm}/{ly} không đổi được sang dương lịch")
-    return int(d), int(m), int(y)
+    from tuvi_engine.engine.date_handler import lunar_to_solar
+    return lunar_to_solar(ld, lm, ly, tz, leap)
 
 
 def dau_quan_nam_sinh(lunar_year: int, lunar_month: int, gio_idx: int) -> int:
@@ -195,7 +192,7 @@ def _lunar_month_length(view: date, tz: float, ld: int, lm: int, ly: int) -> int
     for _ in range(31):
         cur = start + timedelta(days=count)
         l_d, l_m, l_y = solar_to_lunar(cur.day, cur.month, cur.year, tz)
-        if (l_m, l_y) != (lm, ly):
+        if (l_m, l_y) != (lm, ly) or l_d != count + 1:
             break
         count += 1
     return count
@@ -215,7 +212,7 @@ def can_chi_ngay(day: Any, tz: float = 7.0) -> str:
 
 
 def gio_info(gio_so: int, can_ngay: int) -> dict[str, Any]:
-    """Tên giờ + Can giờ theo quy tắc Ngũ Thử Độn (giờ Tý lấy Can của ngày)."""
+    """Tên giờ + Can giờ theo Ngũ Thử Độn, dựa vào Can ngày và Chi giờ."""
     can_gio = (int(can_ngay) - 1) * 2 + (int(gio_so) - 1)
     ten_gio = BRANCH_ORDER[int(gio_so) - 1]
     can = CAN_NAMES[can_gio % 10]
@@ -234,7 +231,8 @@ def luu_han_theo_quy_tac(
     gio_idx = birth["gio_idx"]
     dq_sinh = dau_quan_nam_sinh(b_ly, b_lm, gio_idx)
 
-    ld, lm, ly = solar_to_lunar(view.day, view.month, view.year, tz)
+    from tuvi_engine._engine.Lich_HND import S2L
+    ld, lm, ly, view_leap = S2L(view.day, view.month, view.year, tz)
     dq = dau_quan_nam(dq_sinh, b_ly, ly)
     month_start = (dq + lm - 1) % 12           # cung của mồng 1 tháng xem
     day_idx = (month_start + ld - 1) % 12      # cung của ngày xem
@@ -258,12 +256,12 @@ def luu_han_theo_quy_tac(
 
     chosen_thang = {"thang_am": lm, **ten((dq + lm - 1) % 12)}
     nguyet = {
-        "nam_am": ly, "thang_am": lm, "cung_ten": chosen_thang["cung_ten"],
+        "nam_am": ly, "thang_am": lm, "thang_nhuan": bool(view_leap), "cung_ten": chosen_thang["cung_ten"],
         "dia_chi": chosen_thang["dia_chi"], "bang": bang_thang,
-        "phuong_phap": "Đấu quân năm xem thuận bàn; tháng Giêng tại Đấu quân, mỗi tháng một cung.",
+        "phuong_phap": "Đấu quân năm xem thuận bàn; tháng Giêng tại Đấu quân, mỗi tháng một cung. Tháng nhuận cùng cung với tháng thường cùng số.",
     }
     nhat = {
-        "ngay_am": ld, "thang_am": lm, "duong": view.isoformat(),
+        "ngay_am": ld, "thang_am": lm, "thang_nhuan": bool(view_leap), "duong": view.isoformat(),
         "can_chi": can_chi_ngay(view, tz),
         "cung_ten": ten(day_idx)["cung_ten"], "dia_chi": ten(day_idx)["dia_chi"],
         "bang": bang_ngay, "so_ngay_trong_thang": n_days,
@@ -302,7 +300,8 @@ def luu_han_theo_quy_tac(
                       else f"Tý tại cung {chi_ngay}, thuận mỗi canh giờ một cung. Chọn giờ xem để ra cung hạn giờ.")},
         {"buoc": 6, "nhan": "Can Chi ngày xem",
          "noi_dung": f"Ngày {view.isoformat()} là {can_chi_ngay(view, tz)}; Can ngày quyết định Can của 12 canh giờ "
-                     f"(Ngũ Thử Độn): giờ Tý cùng Can với ngày."},
+                     f"(Ngũ Thử Độn): ngày Giáp/Kỷ khởi Giáp Tý, Ất/Canh khởi Bính Tý, "
+                     f"Bính/Tân khởi Mậu Tý, Đinh/Nhâm khởi Canh Tý, Mậu/Quý khởi Nhâm Tý."},
     ]
     dau_quan_info = {
         "nam_am": ly, "cung_ten": pal_dq["cung_ten"], "dia_chi": pal_dq["dia_chi"],
@@ -316,7 +315,7 @@ def luu_han_theo_quy_tac(
 
 # ----------------------------------------------------------------- views
 
-def chart_summary(chart: dict[str, Any]) -> dict[str, Any]:
+def chart_summary(chart: dict[str, Any], birth_lunar: tuple[int, int, int], birth_hour: int) -> dict[str, Any]:
     tb = chart.get("thien_ban") or {}
     palaces = as_list(chart.get("12_cung"))
     menh = palace_by_name(chart, "Mệnh") or {}
@@ -326,6 +325,9 @@ def chart_summary(chart: dict[str, Any]) -> dict[str, Any]:
         key = element_key(palace.get("ngu_hanh"))
         if key in counts:
             counts[key] += 1
+    can_chi = " ".join(x for x in (tb.get("can_nam"), tb.get("chi_nam")) if x)
+    weight = can_luong(can_chi, birth_lunar[1], birth_lunar[0], birth_hour)
+    lai_nhan = lai_nhan_cung(chart, tb.get("can_nam"))
     return {
         "ten": tb.get("ten") or "—",
         "can_chi_nam": " ".join(x for x in (tb.get("can_nam"), tb.get("chi_nam")) if x) or "—",
@@ -344,8 +346,10 @@ def chart_summary(chart: dict[str, Any]) -> dict[str, Any]:
         "ten_cuc": tb.get("ten_cuc") or "—",
         "menh_chu": tb.get("menh_chu") or "—",
         "than_chu": tb.get("than_chu") or "—",
-        "can_luong": can_luong(" ".join(x for x in (tb.get("can_nam"), tb.get("chi_nam")) if x)),
-        "lai_nhan_cung": tb.get("lai_nhan_cung") or tb.get("lai_nhan") or "—",
+        "can_luong": weight["text"] if weight else "—",
+        "can_luong_chi_tiet": weight,
+        "lai_nhan_cung": f"{lai_nhan['cung']} ({lai_nhan['can_chi']})" if lai_nhan else "—",
+        "lai_nhan_chi_tiet": lai_nhan,
     }
 
 
@@ -408,6 +412,8 @@ def star_directory(chart: dict[str, Any]) -> list[dict[str, Any]]:
             item["so_lan"] += 1
             if key in main_names:
                 item["nhom"] = "Chính tinh"
+            elif star.get("vong_trang_sinh"):
+                item["nhom"] = "Vòng Tràng Sinh"
             item["cung"].append({
                 "cung": palace_name,
                 "dia_chi": branch,
@@ -478,7 +484,7 @@ def _title_case(text: str) -> str:
 
 
 def _merge_positions(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Một sao có thể ở nhiều cung (Quan Phù 2 vòng, sao trùng tên): gộp theo cung để hiển thị gọn."""
+    """Gộp các vị trí trùng nhau của cùng một sao theo cung."""
     seen: dict[str, dict[str, Any]] = {}
     for item in items:
         key = f"{item.get('cung')}|{item.get('dia_chi')}"
@@ -747,22 +753,23 @@ def han_hien_tai(chart: dict[str, Any]) -> dict[str, Any]:
 def month_grid(year: int, month: int, tz: float) -> dict[str, Any]:
     """Lịch của một tháng dương lịch: 42 ô tuần, kèm ngày âm, Can Chi ngày, ngày trong tuần."""
     from calendar import Calendar, monthrange
+    from tuvi_engine._engine.Lich_HND import S2L
 
     weeks: list[list[dict[str, Any] | None]] = []
-    for week in Calendar(firstweekday=0).monthdatescalendar(int(year), int(month)):
+    for week in Calendar(firstweekday=6).monthdatescalendar(int(year), int(month)):
         row: list[dict[str, Any] | None] = []
         for day in week:
             if day.month != int(month):
                 row.append(None)
                 continue
-            ld, lm, ly = solar_to_lunar(day.day, day.month, day.year, tz)
+            ld, lm, ly, leap = S2L(day.day, day.month, day.year, tz)
             can_ngay = int(canChiNgay(day.day, day.month, day.year, True, tz)[0])
             del can_ngay
             row.append({
                 "duong": day.isoformat(),
                 "ngay": day.day,
                 "thu": (day.weekday() + 1) % 7,          # 0 = Chủ nhật
-                "am": ld, "thang_am": lm, "nam_am": ly,
+                "am": ld, "thang_am": lm, "nam_am": ly, "thang_nhuan": bool(leap),
                 "can_chi": can_chi_ngay(day, tz),
                 "le": ld == 1 or ld == 15,
                 "tiet": ld == 1,
@@ -805,24 +812,49 @@ def am_duong_nam_sinh(can_nam: Any, nam_nu: Any) -> str:
     return f"{duong} {gioi}".strip()
 
 
-def can_luong(can_chi_nam: str) -> str:
-    """Cân lương cổ pháp theo Can Chi năm sinh (3 lạng 4 chỉ, 4 lạng 3 chỉ …)."""
-    table = {
-        "Giáp Tý": 12, "Ất Sửu": 8, "Bính Dần": 7, "Đinh Mão": 7, "Mậu Thìn": 12, "Kỷ Tỵ": 5,
-        "Canh Ngọ": 9, "Tân Mùi": 8, "Nhâm Thân": 7, "Quý Dậu": 8, "Giáp Tuất": 5, "Ất Hợi": 9,
-        "Bính Tý": 16, "Đinh Sửu": 8, "Mậu Dần": 8, "Kỷ Mão": 19, "Canh Thìn": 12, "Tân Tỵ": 6,
-        "Nhâm Ngọ": 8, "Quý Mùi": 7, "Giáp Thân": 5, "Ất Dậu": 15, "Bính Tuất": 6, "Đinh Hợi": 16,
-        "Mậu Tý": 15, "Kỷ Sửu": 8, "Canh Dần": 9, "Tân Mão": 12, "Nhâm Thìn": 10, "Quý Tỵ": 7,
-        "Giáp Ngọ": 15, "Ất Mùi": 6, "Bính Thân": 5, "Đinh Dậu": 14, "Mậu Tuất": 5, "Kỷ Hợi": 9,
-        "Canh Tý": 7, "Tân Sửu": 7, "Nhâm Dần": 9, "Quý Mão": 12, "Giáp Thìn": 8, "Ất Tỵ": 7,
-        "Bính Ngọ": 13, "Đinh Mùi": 5, "Mậu Thân": 5, "Kỷ Dậu": 14, "Canh Tuất": 9, "Tân Hợi": 16,
-        "Nhâm Tý": 5, "Quý Sửu": 7, "Giáp Dần": 12, "Ất Mão": 12, "Bính Thìn": 8, "Đinh Tỵ": 6,
-        "Mậu Ngọ": 19, "Kỷ Mùi": 6, "Canh Thân": 8, "Tân Dậu": 16, "Nhâm Tuất": 10, "Quý Hợi": 8,
-    }
-    weight = table.get(str(can_chi_nam or "").strip())
-    if weight is None:
-        return "—"
-    return f"{weight // 10} lạng {weight % 10} chỉ" if weight >= 10 else f"{weight} chỉ"
+# Bảng Cân xương tính số theo bảng tra ghi trong README; tất cả giá trị tính bằng chỉ.
+CAN_LUONG_NAM = {
+    "Giáp Tý": 12, "Ất Sửu": 9, "Bính Dần": 6, "Đinh Mão": 7, "Mậu Thìn": 12, "Kỷ Tỵ": 5,
+    "Canh Ngọ": 9, "Tân Mùi": 8, "Nhâm Thân": 7, "Quý Dậu": 8, "Giáp Tuất": 5, "Ất Hợi": 9,
+    "Bính Tý": 16, "Đinh Sửu": 8, "Mậu Dần": 8, "Kỷ Mão": 19, "Canh Thìn": 12, "Tân Tỵ": 6,
+    "Nhâm Ngọ": 8, "Quý Mùi": 7, "Giáp Thân": 5, "Ất Dậu": 15, "Bính Tuất": 6, "Đinh Hợi": 16,
+    "Mậu Tý": 15, "Kỷ Sửu": 8, "Canh Dần": 9, "Tân Mão": 12, "Nhâm Thìn": 10, "Quý Tỵ": 7,
+    "Giáp Ngọ": 15, "Ất Mùi": 6, "Bính Thân": 5, "Đinh Dậu": 14, "Mậu Tuất": 14, "Kỷ Hợi": 9,
+    "Canh Tý": 7, "Tân Sửu": 7, "Nhâm Dần": 9, "Quý Mão": 12, "Giáp Thìn": 8, "Ất Tỵ": 7,
+    "Bính Ngọ": 13, "Đinh Mùi": 5, "Mậu Thân": 14, "Kỷ Dậu": 5, "Canh Tuất": 9, "Tân Hợi": 17,
+    "Nhâm Tý": 5, "Quý Sửu": 5, "Giáp Dần": 12, "Ất Mão": 8, "Bính Thìn": 8, "Đinh Tỵ": 6,
+    "Mậu Ngọ": 19, "Kỷ Mùi": 6, "Canh Thân": 8, "Tân Dậu": 16, "Nhâm Tuất": 10, "Quý Hợi": 7,
+}
+CAN_LUONG_THANG = (6, 7, 18, 9, 5, 16, 9, 15, 18, 18, 9, 5)
+CAN_LUONG_NGAY = (5, 10, 8, 15, 16, 15, 8, 16, 8, 16, 9, 17, 8, 17, 10,
+                  8, 9, 18, 5, 15, 10, 9, 8, 9, 15, 18, 7, 8, 16, 6)
+CAN_LUONG_GIO = (16, 6, 7, 10, 9, 16, 10, 8, 8, 9, 6, 6)
+
+
+def can_luong(can_chi_nam: str, thang_am: int, ngay_am: int, gio_sinh: int) -> dict[str, Any] | None:
+    """Cộng trọng số năm âm, tháng âm, ngày âm và chi giờ, tính bằng chỉ."""
+    year_weight = CAN_LUONG_NAM.get(str(can_chi_nam or "").strip())
+    if year_weight is None or not (1 <= thang_am <= 12 and 1 <= ngay_am <= 30 and 1 <= gio_sinh <= 12):
+        return None
+    parts = {"nam": year_weight, "thang": CAN_LUONG_THANG[thang_am - 1],
+             "ngay": CAN_LUONG_NGAY[ngay_am - 1], "gio": CAN_LUONG_GIO[gio_sinh - 1]}
+    total = sum(parts.values())
+    return {**parts, "tong_chi": total, "text": f"{total // 10} lượng {total % 10} chỉ"}
+
+
+def lai_nhan_cung(chart: dict[str, Any], can_nam: Any) -> dict[str, Any] | None:
+    """Tra can năm trong 10 cung từ Dần đến Hợi (Ngũ Hổ Độn).
+
+    Hai cung Tý/Sửu lặp lại can của Tuất/Hợi nên không chọn lại hai cung này.
+    """
+    can = str(can_nam or "").strip()
+    palaces = as_list(chart.get("12_cung"))
+    for chi in ("Dần", "Mão", "Thìn", "Tỵ", "Ngọ", "Mùi", "Thân", "Dậu", "Tuất", "Hợi"):
+        for palace in palaces:
+            can_chi = str(palace.get("can_chi") or "").strip()
+            if branch_of(palace) == chi and can_chi.split()[:1] == [can]:
+                return {"cung": palace.get("cung"), "dia_chi": chi, "can_chi": can_chi, "can_nam": can}
+    return None
 
 
 def palace_stars(palace: dict[str, Any]) -> dict[str, Any]:
@@ -851,8 +883,9 @@ def tinh_la_so(payload: str) -> str:
         ngay, thang, nam = int(p["ngay"]), int(p["thang"]), int(p["nam"])
         duong = bool(p.get("duong_lich", True))
         tz = float(p.get("time_zone", 7.0))
+        leap = bool(p.get("thang_nhuan", False)) if not duong else False
         try:
-            raw = lap_la_so(ngay, thang, nam, p["gio_sinh"], p["gioi_tinh"], str(p.get("ten") or ""), duong, tz)
+            raw = lap_la_so(ngay, thang, nam, p["gio_sinh"], p["gioi_tinh"], str(p.get("ten") or ""), duong, tz, leap)
         except ValueError as exc:
             raise EngineError(str(exc)) from exc
         if len(raw.get("12_cung") or {}) != 12:
@@ -862,13 +895,19 @@ def tinh_la_so(payload: str) -> str:
         analyzed.setdefault("input", {})["lich"] = "Dương lịch" if duong else "Âm lịch"
         chart = normalize_engine_chart(analyzed)
 
-        nam_xem = int(p.get("nam_xem") or nam)
+        birth_lunar = solar_to_lunar(ngay, thang, nam, tz) if duong else (ngay, thang, nam)
+        birth_solar_date = (ngay, thang, nam) if duong else _lunar_to_solar(ngay, thang, nam, tz, leap)
+        birth_date = date(birth_solar_date[2], birth_solar_date[1], birth_solar_date[0])
+        nam_xem = int(p.get("nam_xem") or birth_date.year)
         thang_xem = p.get("thang_xem")
         ngay_xem = p.get("ngay_xem")
         gio_xem = p.get("gio_xem")
         thang_xem = int(thang_xem) if thang_xem else None
         ngay_xem = int(ngay_xem) if ngay_xem else None
         gio_xem = int(gio_xem) if gio_xem else None
+        if nam_xem < birth_date.year or (thang_xem and ngay_xem and
+                                        date(nam_xem, thang_xem, ngay_xem) < birth_date):
+            raise EngineError("Ngày xem không được trước ngày sinh; hãy kiểm tra ngày sinh (có thể ở tương lai).")
         try:
             calc = calculate_chart(chart, year=nam_xem, month=thang_xem, day=ngay_xem, hour=gio_xem)
         except ValueError as exc:
@@ -886,9 +925,9 @@ def tinh_la_so(payload: str) -> str:
             except Exception:      # lịch chỉ để tham khảo, không được làm hỏng lá số
                 lich_thang = None
 
-        norm = normalize_birth_input(ngay, thang, nam, p["gio_sinh"], p["gioi_tinh"], "", duong, tz)
-        birth_lunar = solar_to_lunar(ngay, thang, nam, tz) if duong else (ngay, thang, nam)
-        birth_solar_date = (ngay, thang, nam) if duong else _lunar_to_solar(ngay, thang, nam, tz)
+        norm = normalize_birth_input(ngay, thang, nam, p["gio_sinh"], p["gioi_tinh"], "", duong, tz, leap)
+        from tuvi_engine._engine.Lich_HND import S2L
+        birth_leap = bool(S2L(*birth_solar_date, tz)[3])
         han_moi: dict[str, Any] = {}
         if thang_xem and ngay_xem:
             han_moi = luu_han_theo_quy_tac(
@@ -951,9 +990,10 @@ def tinh_la_so(payload: str) -> str:
             doc["vi_tri"] = _merge_positions(doc["vi_tri"])
             doc["vi_tri_text"] = " · ".join(f"{x['cung']} ({x['dia_chi']})" for x in doc["vi_tri"]) or "—"
 
+        summary = chart_summary(chart, birth_lunar, norm.hour)
         result = {
             "chart": chart,
-            "summary": chart_summary(chart),
+            "summary": summary,
             "cach_cuc": cach_cuc_view(chart),
             "sao": star_directory(chart),
             "van": van_table(chart),
@@ -965,14 +1005,15 @@ def tinh_la_so(payload: str) -> str:
                 "gio_sinh_so": norm.hour,
                 "gio_sinh_khoang": CAN_CHI_HOUR_LABEL[norm.hour - 1] if 1 <= norm.hour <= 12 else "",
                 "gioi_tinh": p.get("gioi_tinh"),
-                "can_chi_nam": " ".join(x for x in (chart_summary(chart).get("can_chi_nam"),) if x),
+                "can_chi_nam": " ".join(x for x in (summary.get("can_chi_nam"),) if x),
                 "can_chi_ngay": _safe(lambda: can_chi_ngay(birth_solar_date, tz)),
                 "can_chi_thang": " ".join(x for x in (
                     (chart.get("thien_ban") or {}).get("can_thang"),
                     (chart.get("thien_ban") or {}).get("chi_thang")) if x),
                 "am_duong_nam_sinh": am_duong_nam_sinh(chart.get("thien_ban", {}).get("can_nam"), chart.get("thien_ban", {}).get("nam_nu")),
-                "am_lich": {"ngay": birth_lunar[0], "thang": birth_lunar[1], "nam": birth_lunar[2]},
-                "am_lich_text": f"{birth_lunar[0]}/{birth_lunar[1]}/{birth_lunar[2]}",
+                "am_lich": {"ngay": birth_lunar[0], "thang": birth_lunar[1], "nam": birth_lunar[2], "nhuan": birth_leap},
+                "duong_lich_ngay": {"ngay": birth_solar_date[0], "thang": birth_solar_date[1], "nam": birth_solar_date[2]},
+                "am_lich_text": f"{birth_lunar[0]}/{birth_lunar[1]}/{birth_lunar[2]}" + (" nhuận" if birth_leap else ""),
                 "gio_sinh": BRANCH_ORDER[norm.hour - 1] if 1 <= norm.hour <= 12 else None,
                 "can_chi_ngay_sinh": _safe(lambda: can_chi_ngay(birth_solar_date, tz)),
             },

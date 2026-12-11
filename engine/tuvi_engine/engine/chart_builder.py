@@ -17,11 +17,17 @@ def _lap_la_so_uncached(
     name: str = "",
     is_solar: bool = True,
     timezone: float = 7.0,
+    lunar_leap: bool = False,
 ) -> dict[str, Any]:
     from tuvi_engine._engine import diaBan, lapDiaBan, lapThienBan
 
     db = lapDiaBan(diaBan, day, month, year, hour, gender, is_solar, timezone)
-    tb = lapThienBan(day, month, year, hour, gender, name, db, is_solar, timezone)
+    if not is_solar and lunar_leap:
+        from .date_handler import lunar_to_solar
+        solar = lunar_to_solar(day, month, year, timezone, True)
+        tb = lapThienBan(*solar, hour, gender, name, db, True, timezone)
+    else:
+        tb = lapThienBan(day, month, year, hour, gender, name, db, is_solar, timezone)
     cungs: dict[str, Any] = {}
     for index in range(1, 13):
         palace = serialize_palace(db.thapNhiCung[index], cung_so=index)
@@ -38,6 +44,7 @@ def _lap_la_so_uncached(
             "gio_sinh": hour,
             "gioi_tinh": "Nam" if gender == 1 else "Nữ",
             "duong_lich": is_solar,
+            "thang_nhuan": lunar_leap,
             "time_zone": timezone,
         },
         "thien_ban": {
@@ -72,9 +79,10 @@ def lap_la_so(
     ten: str = "",
     duong_lich: bool = True,
     time_zone: float = 7.0,
+    thang_nhuan: bool = False,
 ) -> dict[str, Any]:
     normalized = normalize_birth_input(
-        ngay, thang, nam, gio_sinh, gioi_tinh, ten, duong_lich, time_zone
+        ngay, thang, nam, gio_sinh, gioi_tinh, ten, duong_lich, time_zone, thang_nhuan
     )
     from .cache import cached_lap_la_so
 
@@ -87,5 +95,6 @@ def lap_la_so(
         normalized.name,
         normalized.is_solar,
         normalized.timezone,
+        thang_nhuan if not normalized.is_solar else False,
     )
     return require_valid_v2_chart(chart)

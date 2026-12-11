@@ -7,15 +7,15 @@ const ELEMENT_CLASS = { "Kim": "el-kim", "Mộc": "el-moc", "Thủy": "el-thuy",
 const TAG = {
   dai_van: { abbr: "ĐV", title: "Đại vận hiện tại" },
   luu_nien_dai_van: { abbr: "LNĐV", title: "Lưu niên Đại vận" },
-  tieu_van: { abbr: "TV", title: "Tiểu vận" },
-  luu_nien_nam: { abbr: "LN", title: "Lưu niên (Chi năm)" },
-  luu_nguyet: { abbr: "LNg", title: "Lưu nguyệt (tháng âm)" },
-  luu_nhat: { abbr: "LNh", title: "Lưu nhật (ngày xem)" },
+  tieu_van: { abbr: "Tiểu vận", title: "Tiểu vận" },
+  luu_nien_nam: { abbr: "Lưu niên", title: "Lưu niên (Chi năm)" },
+  luu_nguyet: { abbr: "Lưu nguyệt", title: "Lưu nguyệt (tháng âm)" },
+  luu_nhat: { abbr: "Lưu nhật", title: "Lưu nhật (ngày xem)" },
   luu_thoi: { abbr: "LT", title: "Lưu thời (giờ xem)" },
 };
 const TAG_TITLE = {
-  ĐV: "Đại vận", LNĐV: "Lưu niên Đại vận", TV: "Tiểu vận", LN: "Lưu niên năm",
-  LNg: "Lưu nguyệt", LNh: "Lưu nhật", LT: "Lưu thời",
+  ĐV: "Đại vận", LNĐV: "Lưu niên Đại vận", "Tiểu vận": "Tiểu vận", "Lưu niên": "Lưu niên năm",
+  "Lưu nguyệt": "Lưu nguyệt", "Lưu nhật": "Lưu nhật", LT: "Lưu thời",
 };
 
 export function esc(value) {
@@ -45,8 +45,8 @@ export function hanTags(result) {
   return {
     dai_van: dvPalace?.cung,
     luu_nien_dai_van: row.luu_nien_dai_van?.cung,
-    tieu_van: row.tieu_van?.cung,
-    luu_nien_nam: row.luu_nien_nam?.cung,
+    tieu_van: row.tieu_van?.cung || han.tieu_van?.cung,
+    luu_nien_nam: row.luu_nien_nam?.cung || han.luu_nien?.cung_nam_ten,
     luu_nguyet: han.luu_nguyet?.cung_ten,
     luu_nhat: han.luu_nhat?.cung_ten,
     luu_thoi: han.luu_thoi?.cung_ten,
@@ -82,11 +82,11 @@ export function renderHanStrip(result) {
   const items = [
     ["ĐV", dvName, dv ? `${dv.tuoi_bat_dau}–${dv.tuoi_ket_thuc} tuổi` : ""],
     ["LNĐV", row.luu_nien_dai_van?.cung, ""],
-    ["TV", row.tieu_van?.cung, ""],
-    ["LN", row.luu_nien_nam?.cung, row.luu_nien_nam?.can_chi || ""],
-    ["LNg", h.luu_nguyet?.cung_ten, h.luu_nguyet ? `tháng ${h.luu_nguyet.thang_am}` : ""],
-    ["LNh", h.luu_nhat?.cung_ten, h.luu_nhat ? `ngày ${h.luu_nhat.ngay_am}` : ""],
-    ["LT", h.luu_thoi?.cung_ten, h.luu_thoi?.gio ? `giờ ${h.luu_thoi.gio}` : ""],
+    ["Tiểu vận", row.tieu_van?.cung || h.tieu_van?.cung, ""],
+    ["Lưu niên", row.luu_nien_nam?.cung || h.luu_nien?.cung_nam_ten, row.luu_nien_nam?.can_chi || ""],
+    ["Lưu nguyệt", h.luu_nguyet?.cung_ten, h.luu_nguyet ? `tháng ${h.luu_nguyet.thang_am}` : ""],
+    ["Lưu nhật", h.luu_nhat?.cung_ten, h.luu_nhat ? `ngày ${h.luu_nhat.ngay_am}` : ""],
+    ["LT", h.luu_thoi?.cung_ten, h.luu_thoi?.gio ? `giờ ${h.luu_thoi.gio}${result.chart.viewing?.gio_tu_dong ? " · tự động" : ""}` : ""],
   ];
   const view = result.chart.viewing || {};
   return `<div class="han-strip">
@@ -133,7 +133,9 @@ function luuLine(m) {
   if (!m) return "";
   const part = (label, items, fmt) => items.length
     ? `<span>${label} ${items.map((i) => `<b class="${i.cur ? "cur" : ""}">${esc(fmt(i))}</b>`).join(" ")}</span>` : "";
-  return `<div class="luu-line">${part("T", m.thang, (i) => i.n)}${part("N", m.ngay, (i) => i.n)}${part("G", m.gio, (i) => i.n)}</div>`;
+  const gio = m.gio.length
+    ? `<span class="luu-thoi">LT ${m.gio.map((i) => `<b class="${i.cur ? "cur" : ""}">${esc(String(i.n).toLocaleUpperCase("vi-VN"))}</b>`).join(" ")}</span>` : "";
+  return `<div class="luu-line">${part("T", m.thang, (i) => i.n)}${part("N", m.ngay, (i) => i.n)}${gio}</div>`;
 }
 
 /** Ô cung theo bố cục lá số mẫu: Can.Chi · Tên cung · số · sao · chân ô ĐV/Tràng sinh/LN. */
@@ -144,8 +146,7 @@ function renderCell(p, tags, selected, marks = {}) {
   const stars = p.sao || { chinh: p.chinh_tinh, tot: p.phu_tinh.filter((x) => x.kind !== "hung"), hung: p.phu_tinh.filter((x) => x.kind === "hung"), trang_sinh: p.trang_sinh };
   const hanKeys = Object.entries(tags).filter(([, c]) => c === p.cung).map(([k]) => k);
   const el = (name) => ELEMENT_CLASS[name] || "";
-  const starLine = (st, cls) => `<div class="${cls} ${el(st.ngu_hanh)}" data-star="${esc(st.ten)}" role="button" tabindex="0"
-        title="Xem cách an sao ${esc(st.ten)}">${esc(st.ten)}${st.dac_tinh ? ` <i>(${esc(st.dac_tinh)})</i>` : ""}</div>`;
+  const starLine = (st, cls) => `<div class="${cls} ${el(st.ngu_hanh)}">${esc(st.ten)}${st.dac_tinh ? ` <i>(${esc(st.dac_tinh)})</i>` : ""}</div>`;
   const empty = stars.chinh.length === 0 ? `<div class="sc-empty">Vô chính diệu</div>` : "";
   const colTot = stars.tot.map((x) => starLine(x, "sc")).join("");
   const colHung = stars.hung.map((x) => starLine(x, "sc")).join("");
@@ -154,7 +155,6 @@ function renderCell(p, tags, selected, marks = {}) {
   const tenChi = p.dia_chi || chi;
   const dash = (list) => (list.length ? list.map((x) => `<span>${esc(x)}</span>`).join("") : "");
   const flags = [
-    p.than_cu ? `<span class="flag than">Thân</span>` : "",
     p.tuan ? `<span class="flag tuan">Tuần</span>` : "",
     p.triet ? `<span class="flag triet">Triệt</span>` : "",
   ].join("");
@@ -194,23 +194,23 @@ export function renderSummaryCenter(result) {
   const v = result.chart.viewing || {};
   const h = result.han || {};
   const am = b.am_lich || {};
-  const sun = b.duong_lich ? { d: b.ngay, m: b.thang } : { d: am.ngay, m: am.thang };
+  const sun = b.duong_lich ? { d: b.ngay, m: b.thang } : { d: b.duong_lich_ngay?.ngay, m: b.duong_lich_ngay?.thang };
   const lunar = { d: am.ngay, m: am.thang };
   const row = (k, v2) => `<tr><th>${esc(k)}</th><td>${esc(v2 || "—")}</td></tr>`;
   const gioText = `${b.gio_sinh || "—"}${b.gio_sinh_khoang ? ` (${b.gio_sinh_khoang})` : ""}`;
-  const namXem = `${v.year || ""}${h.luu_nhat?.can_chi ? ` · ${v.day}/${v.month} ÂL` : ""}`;
+  const namXem = `${v.year || ""}${h.luu_nhat?.ngay_am ? ` · ${h.luu_nhat.ngay_am}/${h.luu_nhat.thang_am}${h.luu_nhat.thang_nhuan ? " nhuận" : ""} ÂL` : ""}`;
   return `<div class="center center-info">
       <div class="ci-title">Lá số Tử Vi</div>
       <table class="ci-table">
         <tr><th>Họ tên</th><td>${esc(s.ten && s.ten !== "—" ? s.ten : "—")}</td></tr>
-        <tr><th>Năm</th><td>${esc(b.nam || "")} <span class="ci-sub">${esc(s.can_chi_nam)}</span></td></tr>
-        <tr><th>Tháng</th><td>${esc(String(sun.m || ""))}${lunar.m ? ` (${esc(lunar.m)})` : ""} <span class="ci-sub">${esc(b.can_chi_thang || "")}</span></td></tr>
+        <tr><th>Năm</th><td>${esc(b.duong_lich_ngay?.nam || b.nam || "")} DL${am.nam && am.nam !== b.duong_lich_ngay?.nam ? ` (${esc(am.nam)} AL)` : ""} <span class="ci-sub">${esc(s.can_chi_nam)}</span></td></tr>
+        <tr><th>Tháng</th><td>${esc(String(sun.m || ""))}${lunar.m ? ` (${esc(lunar.m)}${am.nhuan ? " nhuận" : ""})` : ""} <span class="ci-sub">${esc(b.can_chi_thang || "")}</span></td></tr>
         <tr><th>Ngày</th><td>${esc(String(sun.d || ""))}${lunar.d ? ` (${esc(lunar.d)})` : ""} <span class="ci-sub">${esc(b.can_chi_ngay || "")}</span></td></tr>
         <tr><th>Giờ</th><td>${esc(gioText)}</td></tr>
         <tr><th>Năm xem</th><td>${esc(namXem)}${v.year ? `, ${esc(result.van?.tuoi ?? "")} tuổi` : ""}</td></tr>
         ${row("Âm dương", s.am_duong_nam_sinh)}
         <tr><th>Bản mệnh</th><td>${esc(s.ban_menh)} <span class="ci-sub">(${esc(s.ten_cuc)})</span></td></tr>
-        ${row("Cân lương", s.can_luong)}
+        ${row("Cân lượng", s.can_luong)}
         ${row("Chủ mệnh", s.menh_chu)}
         ${row("Chủ thân", s.than_chu)}
         ${row("Lai nhân cung", s.lai_nhan_cung)}
@@ -218,7 +218,7 @@ export function renderSummaryCenter(result) {
       <div class="ci-han">
         <div><span>Lưu nguyệt</span><b>${esc(h.luu_nguyet?.cung_ten || "—")}</b><i>tháng ${esc(h.luu_nguyet?.thang_am ?? "—")}</i></div>
         <div><span>Lưu nhật</span><b>${esc(h.luu_nhat?.cung_ten || "—")}</b><i>ngày ${esc(h.luu_nhat?.ngay_am ?? "—")}</i></div>
-        <div><span>Lưu thời</span><b>${esc(h.luu_thoi?.cung_ten || "—")}</b><i>${esc(h.luu_thoi?.gio_label || "chưa chọn giờ")}</i></div>
+        <div><span>Lưu thời</span><b>${esc(h.luu_thoi?.cung_ten || "—")}</b><i>${esc(h.luu_thoi?.gio_label || "chưa chọn giờ")}${v.gio_tu_dong ? " · tự động" : ""}</i></div>
       </div>
       <div class="ci-legend">${NGU_HANH_CHIP.map(([label, cls]) => `<span><i class="sq ${ELEMENT_CLASS[label]}"></i>${esc(label)}</span>`).join("")}</div>
       <div class="ci-hint">Chạm một cung để xem đầy đủ sao · ${esc(s.so_sao)} sao · ${esc(s.so_cach_cuc)} Cách cục</div>
@@ -234,7 +234,23 @@ export function renderBoardLegend() {
       ${NGU_HANH_CHIP.map(([label, cls]) => `<span><i class="sq ${ELEMENT_CLASS[label] || ""}"></i>${esc(label)}</span>`).join("")}
       <span class="sep"></span>
       <span><i class="sq han"></i>Đang hạn</span>
+      <span><b>LT:</b> Lưu thời theo ngày xem</span>
     </div>`;
+}
+
+/** Diễn giải các bảng tra để người dùng kiểm tra kết quả trên lá số. */
+export function renderBirthCalculation(result) {
+  const s = result.summary || {}, b = result.birth || {};
+  const w = s.can_luong_chi_tiet, l = s.lai_nhan_chi_tiet, am = b.am_lich || {};
+  if (!w && !l) return "";
+  const weight = w ? `<p>Cân lượng: năm ${esc(s.can_chi_nam)} <b>${esc(w.nam)} chỉ</b> +
+      tháng ${esc(am.thang)}${am.nhuan ? " nhuận" : ""} âm <b>${esc(w.thang)} chỉ</b> +
+      ngày ${esc(am.ngay)} âm <b>${esc(w.ngay)} chỉ</b> + giờ ${esc(b.gio_sinh)} <b>${esc(w.gio)} chỉ</b>
+      = <b>${esc(w.tong_chi)} chỉ (${esc(w.text)})</b>. 10 chỉ = 1 lượng.</p>
+      <p>Tháng nhuận dùng trọng số của tháng thường cùng số. Bảng tra: <a href="https://tracuutuvi.com/cach-tinh-can-luong-chi.html" target="_blank" rel="noopener noreferrer">Tra cứu Tử Vi</a>. Kết quả mang tính tham khảo và có thể khác giữa các bảng, trường phái.</p>` : "";
+  const lai = l ? `<p>Lai nhân cung: Can năm sinh <b>${esc(l.can_nam)}</b> trùng Can của cung
+      <b>${esc(l.cung)} (${esc(l.can_chi)})</b>, xét các cung từ Dần đến Hợi theo Ngũ Hổ Độn.</p>` : "";
+  return `<details class="card birth-calculation"><summary>Cách tính Cân lượng và Lai nhân cung</summary>${weight}${lai}</details>`;
 }
 
 /** Ô giữa khi chạm một cung: đầy đủ sao + quan hệ cung. */
@@ -243,7 +259,7 @@ export function renderPalaceCenter(result, cungName) {
   if (!p) return renderSummaryCenter(result);
   const rel = result.relations[cungName] || {};
   const stars = p.sao || { chinh: p.chinh_tinh, tot: p.phu_tinh.filter((x) => x.kind !== "hung"), hung: p.phu_tinh.filter((x) => x.kind === "hung"), trang_sinh: p.trang_sinh };
-  const names = (list) => (list.length ? list.map((x) => `<span class="star-link ${ELEMENT_CLASS[x.ngu_hanh] || ""}" data-star="${esc(x.ten)}">${esc(x.ten)}</span>`).join(" · ") : "Không có");
+  const names = (list) => (list.length ? list.map((x) => `<span class="${ELEMENT_CLASS[x.ngu_hanh] || ""}">${esc(x.ten)}</span>`).join(" · ") : "Không có");
   const tags = hanTags(result);
   const hanNames = Object.entries(tags).filter(([, c]) => c === cungName).map(([k]) => TAG[k].title);
   const dvRange = p.dai_van != null ? `${p.dai_van}–${p.dai_van + 9} tuổi` : "—";
@@ -258,7 +274,7 @@ export function renderPalaceCenter(result, cungName) {
         <tr><th>Đang hạn</th><td>${esc(hanNames.join(", ") || "—")}</td></tr>
         <tr><th>Tam hợp · Xung</th><td>${relText(rel.tam_hop)} · ${relText(rel.xung_chieu)}</td></tr>
       </table>
-      <div class="cp-sec"><b>Chính tinh:</b> ${p.chinh_tinh.length ? p.chinh_tinh.map((x) => `<span class="star-link ${ELEMENT_CLASS[x.ngu_hanh] || ""}" data-star="${esc(x.ten)}">${esc(x.ten)}</span>${x.dac_tinh ? ` (${esc(x.dac_tinh)})` : ""}`).join(" · ") : "Vô chính diệu"}</div>
+      <div class="cp-sec"><b>Chính tinh:</b> ${p.chinh_tinh.length ? p.chinh_tinh.map((x) => `<span class="${ELEMENT_CLASS[x.ngu_hanh] || ""}">${esc(x.ten)}</span>${x.dac_tinh ? ` (${esc(x.dac_tinh)})` : ""}`).join(" · ") : "Vô chính diệu"}</div>
       <div class="cp-sec"><b>Sao tốt (${stars.tot.length}):</b> ${names(stars.tot)}</div>
       <div class="cp-sec"><b>Hung tinh (${stars.hung.length}):</b> ${names(stars.hung)}</div>
       <div class="cp-sec"><b>Nhị hợp:</b> ${relText(rel.nhi_hop)} · <b>Giáp:</b> ${relText(rel.giap_cung)}</div>
@@ -315,12 +331,12 @@ export function renderHanCards(result) {
   const hasLunar = !!ln;
   return `
     <h2>Hạn tại thời điểm xem</h2>
-    <div class="small muted" style="margin-bottom:8px">Dương lịch ${esc(view.day ?? "—")}/${esc(view.month ?? "—")}/${esc(year)} · tuổi ${esc(v.tuoi ?? "—")}${hasLunar ? ` · âm lịch ${esc(lh.ngay_am)}/${esc(ln.thang_am)}/${esc(ln.nam_am)}` : ""}${lh?.can_chi ? ` · ${esc(lh.can_chi)}` : ""}</div>
+    <div class="small muted" style="margin-bottom:8px">Dương lịch ${esc(view.day ?? "—")}/${esc(view.month ?? "—")}/${esc(year)} · tuổi ${esc(v.tuoi ?? "—")}${hasLunar ? ` · âm lịch ${esc(lh.ngay_am)}/${esc(ln.thang_am)}/${esc(ln.nam_am)}${ln.thang_nhuan ? " nhuận" : ""}` : ""}${lh?.can_chi ? ` · ${esc(lh.can_chi)}` : ""}</div>
     <div class="han-cards">
       ${card("Đại vận", dv ? (dv.cung || palaceNameBySo(result, dv.cung_so)) : "—", dv ? `${dv.tuoi_bat_dau}–${dv.tuoi_ket_thuc} tuổi · ${v.huong_vong_van || ""}` : "")}
       ${card("Lưu niên Đại vận", row.luu_nien_dai_van?.cung, "Theo Đại vận hiện tại")}
-      ${card("Tiểu vận", row.tieu_van?.cung, "Theo Chi năm xem")}
-      ${card("Lưu niên năm", row.luu_nien_nam?.cung, row.luu_nien_nam?.can_chi ? `Năm ${row.luu_nien_nam.can_chi}` : "")}
+      ${card("Tiểu vận", row.tieu_van?.cung || h.tieu_van?.cung, "Theo Chi năm xem")}
+      ${card("Lưu niên năm", row.luu_nien_nam?.cung || h.luu_nien?.cung_nam_ten, row.luu_nien_nam?.can_chi ? `Năm ${row.luu_nien_nam.can_chi}` : "")}
       ${card("Đấu quân", dq?.cung_ten, dq ? `Tháng Giêng âm ${dq.nam_am} · ${dq.dia_chi}` : "")}
       ${card("Lưu nguyệt", ln?.cung_ten, ln ? `Tháng âm ${ln.thang_am} · ${ln.dia_chi}` : "")}
       ${card("Lưu nhật", lh?.cung_ten, lh ? `Ngày âm ${lh.ngay_am} · ${lh.dia_chi}` : "")}
@@ -350,10 +366,11 @@ export function renderHanGio(result) {
         <h2>Hạn giờ · Lưu thời</h2>
         <span class="small muted">${esc(lh?.can_chi || "")} · ${esc(viewDateText(result))}</span>
       </div>
-      <p class="hint" style="margin-top:0">Tý tại cung Lưu nhật${lh?.cung_ten ? ` (${esc(lh.cung_ten)})` : ""}, thuận mỗi canh giờ một cung. Chạm một canh giờ để xem hạn giờ đó.</p>
+      <p class="hint" style="margin-top:0">Tý tại cung Lưu nhật${lh?.cung_ten ? ` (${esc(lh.cung_ten)})` : ""}, thuận mỗi canh giờ một cung. Giờ tự động lấy theo đồng hồ thiết bị cho ngày đang xem; chạm một canh giờ để chọn thủ công.</p>
       <div class="gio-grid">${chips}</div>
       <div class="gio-pick">
         <span>Chọn giờ xem:</span>
+        <button type="button" class="btn small-btn" data-gio-auto aria-pressed="${!!result.chart.viewing?.gio_tu_dong}">Giờ thiết bị (tự động)</button>
         <select id="quick-gio" aria-label="Chọn giờ xem">
           <option value="">Không xem giờ</option>
           ${CHI.map((c, i) => `<option value="${i + 1}" ${lt.gio_so === i + 1 ? "selected" : ""}>${c} (${GIO_LABEL[i]})</option>`).join("")}
@@ -371,7 +388,7 @@ export function renderCachTinh(result) {
   return `<details class="card cach-tinh" ${result.han?.luu_thoi?.cung_ten ? "" : "open"}>
       <summary>Cách tính hạn ngày · hạn giờ (Đấu quân → Lưu thời)</summary>
       <ol class="step-list">${items}</ol>
-      <p class="hint">Canh giờ: Tý 23–01, Sửu 01–03 … Hợi 21–23. Can của giờ theo Ngũ Thử Độn (giờ Tý cùng Can với ngày).</p>
+      <p class="hint">Canh giờ: Tý 23–01, Sửu 01–03 … Hợi 21–23. Can giờ khởi theo Can ngày: Giáp/Kỷ → Giáp Tý; Ất/Canh → Bính Tý; Bính/Tân → Mậu Tý; Đinh/Nhâm → Canh Tý; Mậu/Quý → Nhâm Tý.</p>
     </details>`;
 }
 
@@ -386,9 +403,9 @@ export function renderLichThang(result) {
     if (!d) return `<div class="cal-cell blank"></div>`;
     const cur = d.ngay === sel && lich.thang === selMonth && lich.nam === (result.chart.viewing?.year || lich.nam);
     const classes = ["cal-cell", d.thu === 0 ? "sun" : "", d.tiet ? "tiet" : "", cur ? "cur" : ""].filter(Boolean).join(" ");
-    const label = `${pad(d.ngay)}/${pad(lich.thang)}/${lich.nam} · âm ${d.am}/${d.thang_am} · ${d.can_chi}`;
+    const label = `${pad(d.ngay)}/${pad(lich.thang)}/${lich.nam} · âm ${d.am}/${d.thang_am}${d.thang_nhuan ? " nhuận" : ""} · ${d.can_chi}`;
     return `<button type="button" class="${classes}" data-ngay="${esc(d.duong)}" title="${esc(label)}">
-        <b>${d.ngay}</b><span>${d.am}</span>
+        <b>${d.ngay}</b><span>${d.am}${d.thang_nhuan ? "ⁿ" : ""}</span>
       </button>`;
   }).join("")).join("");
   return `<div class="card lich-card">
@@ -400,7 +417,7 @@ export function renderLichThang(result) {
       </div>
       <div class="cal-head">${head}</div>
       <div class="cal-grid">${cells}</div>
-      <p class="hint">Số lớn: ngày dương · số nhỏ: ngày âm · chạm để xem hạn ngày đó.</p>
+      <p class="hint">Số lớn: ngày dương · số nhỏ: ngày âm (ⁿ: tháng nhuận) · chạm để xem hạn ngày đó.</p>
     </div>`;
 }
 
@@ -417,7 +434,7 @@ export function renderLuuBang(result) {
     `<tr class="${r.gio_so === lt.gio_so ? "current" : ""}"><td>${esc(r.gio_label || r.gio)}</td><td>${esc(GIO_LABEL[r.gio_so - 1])}</td><td>${esc(r.cung_ten)}</td></tr>`).join(""));
   return `<div class="card table-card"><h2>Lưu nguyệt · 12 tháng âm ${esc(ln.nam_am)}</h2>${thang}
       <p class="hint">${esc(ln.phuong_phap)}</p></div>
-    <div class="card table-card"><h2>Lưu nhật · ${esc(lh.so_ngay_trong_thang)} ngày tháng ${esc(lh.thang_am)}</h2>${ngay}
+    <div class="card table-card"><h2>Lưu nhật · ${esc(lh.so_ngay_trong_thang)} ngày tháng ${esc(lh.thang_am)}${lh.thang_nhuan ? " nhuận" : ""}</h2>${ngay}
       <p class="hint">${esc(lh.phuong_phap)}</p></div>
     <div class="card table-card"><h2>Lưu thời · hạn giờ ngày ${esc(lh.can_chi || viewDateText(result))}</h2>${gio}
       <p class="hint">${esc(lt.phuong_phap)}</p></div>`;

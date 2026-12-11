@@ -295,6 +295,17 @@ def _sync_layers(chart: dict[str, Any], van: dict[str, Any]) -> None:
     van["tieu_van"] = current_tieu
     van["luu_nien_nam_10_nam"] = luu_nam_rows
     van["luu_nien_nam"] = current_luu_nam
+    if not dv:
+        # Tiểu vận và Lưu niên năm độc lập với Đại vận.
+        _sync_tieu_van(chart, van)
+        palace = _palace_by_number(chart, (van.get("year") or {}).get("cung_luu_nien")) or {}
+        current_tieu = van.get("tieu_van")
+        if current_tieu:
+            current_tieu["la_nam_dang_xem"] = True
+        current_luu_nam = {"nam": year, "cung_so": palace.get("cung_so"),
+                           "cung": palace.get("cung"), "dia_chi": palace.get("dia_chi"),
+                           "la_nam_dang_xem": True}
+        van["luu_nien_nam"] = current_luu_nam
     van["luu_nien_tieu_van_10_nam"] = luu_nam_rows
     van["luu_nien_tieu_van"] = current_luu_nam
 

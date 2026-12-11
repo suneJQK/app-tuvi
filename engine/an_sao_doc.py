@@ -92,11 +92,11 @@ for _ten, _offset in BAC_SI:
         "Vòng Lộc Tồn – Bác Sĩ (12 sao)",
         "Khởi Bác Sĩ đồng cung Lộc Tồn, rồi theo chiều Dương Nam / Âm Nữ thuận, Âm Nam / Dương Nữ nghịch: "
         "Bác Sĩ, Lực Sĩ, Thanh Long, Tiểu Hao, Tướng Quân, Tấu Thư, Phi Liêm, Hỷ Thần, Bệnh Phù, Đại Hao, "
-        "Phục Binh, Quan Phù.",
+        "Phục Binh, Quan Phủ.",
         f"{_ten[:1].upper() + _ten[1:]} = Lộc Tồn {'(đồng cung)' if _offset == 0 else f'+ {_offset} cung'} theo chiều âm dương nam nữ.",
     )
-_add(["Quan phù"], "Vòng Lộc Tồn – Bác Sĩ (12 sao)", "Có hai sao cùng tên: một ở vòng Thái Tuế, một ở vòng Lộc Tồn.",
-     "Quan Phù (vòng Lộc Tồn) = Lộc Tồn + 11 cung theo chiều âm dương nam nữ.")
+_add(["Quan phủ"], "Vòng Lộc Tồn – Bác Sĩ (12 sao)", "Quan Phủ thuộc vòng Bác Sĩ, phân biệt với Quan Phù thuộc vòng Thái Tuế.",
+     "Quan Phủ = Lộc Tồn + 11 cung theo chiều âm dương nam nữ.")
 
 # --- Vòng Tràng Sinh -----------------------------------------------------------
 TRANG_SINH = [
@@ -112,10 +112,10 @@ for _ten, _offset in TRANG_SINH:
         "Tràng Sinh, Mộc Dục, Quan Đới, Lâm Quan, Đế Vượng, Suy, Bệnh, Tử, Mộ, Tuyệt, Thai, Dưỡng.",
         f"{_ten[:1].upper() + _ten[1:]} = Tràng Sinh {'(đồng cung)' if _offset == 0 else f'+ {_offset} cung'} theo chiều âm dương nam nữ.",
     )
-_add(["Thai"], "Vòng Tràng Sinh (12 sao)", "Sau Tuyệt một cung (tức lùi 1 so với Tràng Sinh).",
-     "Thai = Tràng Sinh − 1 cung theo chiều âm dương nam nữ.")
-_add(["Dưỡng"], "Vòng Tràng Sinh (12 sao)", "Sau Thai một cung (tức lùi 2 so với Tràng Sinh).",
-     "Dưỡng = Tràng Sinh − 2 cung theo chiều âm dương nam nữ.")
+_add(["Thai"], "Vòng Tràng Sinh (12 sao)", "Sau Tuyệt một cung (tức lùi 2 so với Tràng Sinh).",
+     "Thai = Tràng Sinh + 10 cung theo chiều âm dương nam nữ.")
+_add(["Dưỡng"], "Vòng Tràng Sinh (12 sao)", "Sau Thai một cung (tức lùi 1 so với Tràng Sinh).",
+     "Dưỡng = Tràng Sinh + 11 cung theo chiều âm dương nam nữ.")
 
 # --- Tứ Hóa --------------------------------------------------------------------
 _add(

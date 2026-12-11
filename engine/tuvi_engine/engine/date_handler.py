@@ -73,6 +73,18 @@ def validate_date(day: int, month: int, year: int) -> None:
         raise ValueError(f"Ngày sinh không hợp lệ: {day}/{month}/{year}") from exc
 
 
+def lunar_to_solar(day: int, month: int, year: int, timezone: float, leap: bool = False) -> tuple[int, int, int]:
+    """Convert only real lunar dates, including the leap-month identity."""
+    from .._engine.Lich_HND import L2S, S2L
+
+    if not MIN_YEAR <= int(year) <= MAX_YEAR or not 1 <= int(month) <= 12 or not 1 <= int(day) <= 30:
+        raise ValueError(f"Ngày âm lịch không hợp lệ: {day}/{month}/{year}")
+    solar = L2S(int(day), int(month), int(year), int(leap), tZ=float(timezone))
+    if not solar[0] or S2L(*solar, float(timezone)) != [int(day), int(month), int(year), int(leap)]:
+        raise ValueError(f"Ngày âm lịch không hợp lệ: {day}/{month}/{year}" + (" nhuận" if leap else ""))
+    return tuple(solar)
+
+
 def validate_timezone(timezone: float) -> float:
     try:
         value = float(timezone)
@@ -92,8 +104,12 @@ def normalize_birth_input(
     name: str = "",
     is_solar: bool = True,
     timezone: float = 7.0,
+    lunar_leap: bool = False,
 ) -> BirthInput:
-    validate_date(day, month, year)
+    if is_solar:
+        validate_date(day, month, year)
+    else:
+        lunar_to_solar(day, month, year, validate_timezone(timezone), lunar_leap)
     return BirthInput(
         day=int(day),
         month=int(month),

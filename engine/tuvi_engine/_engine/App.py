@@ -54,7 +54,7 @@ def lapDiaBan(diaBan, nn, tt, nnnn, gioSinh, gioiTinh, duongLich, timeZone):
     for offset,sao in [(10,saoDieuKhach),(11,saoTrucPhu)]: diaBan.nhapSao(dichCung(viTriThaiTue,offset),sao)
 
     viTriTrangSinh=timTrangSinh(cucSo); diaBan.nhapSao(viTriTrangSinh,saoTrangSinh)
-    for offset,sao in [(1,saoMocDuc),(2,saoQuanDoi),(3,saoLamQuan),(4,saoDeVuong),(5,saoSuy),(6,saoBenh),(7,saoTu),(8,saoMo),(9,saoTuyet),(-1,saoThai),(-2,saoDuong)]: diaBan.nhapSao(dichCung(viTriTrangSinh,amDuongNamNu*offset),sao)
+    for offset,sao in [(1,saoMocDuc),(2,saoQuanDoi),(3,saoLamQuan),(4,saoDeVuong),(5,saoSuy),(6,saoBenh),(7,saoTu),(8,saoMo),(9,saoTuyet),(10,saoThai),(11,saoDuong)]: diaBan.nhapSao(dichCung(viTriTrangSinh,amDuongNamNu*offset),sao)
 
     viTriDaLa=dichCung(viTriLocTon,-1); diaBan.nhapSao(viTriDaLa,saoDaLa)
     viTriKinhDuong=dichCung(viTriLocTon,1); diaBan.nhapSao(viTriKinhDuong,saoKinhDuong)

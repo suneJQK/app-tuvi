@@ -15,10 +15,11 @@ def _key(
     name: str,
     is_solar: bool,
     timezone: float,
+    lunar_leap: bool = False,
 ) -> tuple[Any, ...]:
     return (
         int(day), int(month), int(year), int(hour), int(gender), str(name or ""),
-        bool(is_solar), round(float(timezone), 6),
+        bool(is_solar), round(float(timezone), 6), bool(lunar_leap),
     )
 
 
@@ -37,9 +38,10 @@ def cached_lap_la_so(
     name: str = "",
     is_solar: bool = True,
     timezone: float = 7.0,
+    lunar_leap: bool = False,
 ) -> dict[str, Any]:
     """Return a cached chart without exposing mutable cached state."""
-    return deepcopy(_cached(*_key(day, month, year, hour, gender, name, is_solar, timezone)))
+    return deepcopy(_cached(*_key(day, month, year, hour, gender, name, is_solar, timezone, lunar_leap)))
 
 
 def clear_chart_cache() -> None:

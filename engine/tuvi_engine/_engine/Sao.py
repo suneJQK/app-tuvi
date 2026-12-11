@@ -108,7 +108,7 @@ saoHyThan = Sao(34, "Hỷ thần", "H", 5)
 saoBenhPhu = Sao(35, "Bệnh phù", "O", 12)
 saoDaiHao = Sao(36, "Đại hao", "H", 12)
 saoPhucBinh = Sao(37, "Phục binh", "H", 13)
-saoQuanPhu2 = Sao(38, "Quan phù", "H", 12)
+saoQuanPhu2 = Sao(38, "Quan phủ", "H", 12)
 
 # Vòng Tràng sinh
 saoTrangSinh = Sao(39, "Tràng sinh", "T", 5, vongTrangSinh=1)

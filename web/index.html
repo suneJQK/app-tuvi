@@ -38,6 +38,7 @@
       <button class="fn" data-view="view-cach"><i>✦</i>Cách cục</button>
       <button class="fn" data-view="view-an-sao"><i>📖</i>Tài liệu an sao</button>
       <button class="fn" data-view="view-sao"><i>★</i>Danh bạ sao</button>
+      <button class="fn" data-view="view-tai-lieu"><i>📚</i>Đọc tài liệu PDF</button>
       <button class="fn" data-view="view-ho-so"><i>💾</i>Hồ sơ</button>
       <button type="button" class="btn" id="btn-menu-close">Đóng</button>
       <p class="menu-hint">Bàn số: chạm một cung để xem đủ sao và quan hệ cung.</p>
@@ -70,6 +71,9 @@
             <option value="am">Âm lịch</option>
           </select>
         </label>
+        <label id="f-nhuan-label" class="hidden">Tháng âm nhuận
+          <select id="f-nhuan"><option value="0">Không</option><option value="1">Có</option></select>
+        </label>
         <label>Giới tính
           <select id="f-gioi">
             <option value="Nam">Nam</option>
@@ -92,10 +96,13 @@
           <span id="birth-text"></span>
           <span class="birth-actions"><button type="button" class="btn small-btn" id="btn-edit">Sửa</button><button type="button" class="btn small-btn" id="btn-new-bar">Lá số mới</button><button type="button" class="btn small-btn" id="btn-save-bar" disabled>Lưu hồ sơ</button></span>
         </div>
-        <div class="board-wrap" id="board-wrap"><div id="board" class="board"></div><svg id="board-lines" class="board-lines" aria-hidden="true"></svg></div>
+        <div class="board-wrap" id="board-wrap"><div id="board" class="board"></div><svg id="board-lines" class="board-lines" aria-hidden="true"></svg><svg id="phi-lines" class="board-lines phi-lines" aria-hidden="true"></svg></div>
+        <div class="phi-actions"><button type="button" class="btn small-btn" id="btn-phi" aria-expanded="false">Hiện đường phi hóa</button></div>
+        <div id="phi-panel-slot"></div>
         <div id="han-strip-slot"></div>
         <div id="board-legend"></div>
-        <p class="hint board-hint">Chạm tên một sao để mở <b>Tài liệu an sao</b> của sao đó.</p>
+        <div id="birth-calculation"></div>
+        <p class="hint board-hint">Chạm một cung để xem chi tiết và quan hệ cung.</p>
       </div>
       <div id="la-so-empty" class="card empty">Nhập ngày sinh và bấm <b>Lập lá số</b>.</div>
     </section>
@@ -108,7 +115,7 @@
           <label>Ngày xem (dương lịch)
             <input id="v-date" type="date" required />
           </label>
-          <label>Giờ xem (cho Lưu thời)
+          <label>Giờ xem (mặc định theo thiết bị)
             <select id="v-gio"></select>
           </label>
           <div class="actions wide">
@@ -145,6 +152,27 @@
       <div id="sao-result" class="hidden">
         <input id="sao-search" class="search" type="search" placeholder="Tìm sao (ví dụ: Tử vi, Hóa Lộc…)" />
         <div id="sao-list"></div>
+      </div>
+    </section>
+
+    <section id="view-tai-lieu" class="view">
+      <div class="card doc-reader">
+        <div class="card-head"><h2>Đọc tài liệu PDF</h2></div>
+        <p class="hint">Giáo trình có sẵn trong ứng dụng. PDF bạn thêm được lưu trên thiết bị này, không tải lên máy chủ (tối đa 30 MB mỗi file).</p>
+        <section class="doc-library" aria-labelledby="doc-library-heading">
+          <h3 id="doc-library-heading">Danh sách tài liệu</h3>
+          <div class="doc-library-item"><div class="doc-library-info"><strong>Giáo trình Phi Tinh Lương phái bản nội bộ</strong><span>Có sẵn trong ứng dụng</span></div><button type="button" class="btn small-btn" id="doc-default">Mở giáo trình</button></div>
+          <ul id="doc-library-list" class="doc-library-list"></ul>
+          <label class="doc-upload">Thêm tài liệu PDF <input type="file" id="doc-file" accept="application/pdf,.pdf" /></label>
+          <p id="doc-library-status" class="hint" role="status" aria-live="polite"></p>
+        </section>
+        <p id="doc-title" class="doc-title">Giáo trình Phi Tinh Lương phái bản nội bộ</p>
+        <label>Mục lục giáo trình <select id="doc-chapter"><option value="">Chọn mục</option><option value="1">Mục lục · PDF 1</option><option value="5">Giới thiệu · tr. 3</option><option value="9">Ba trụ cột · tr. 7</option><option value="11">Phương viên · tr. 9</option><option value="15">Kỵ chuyển Kỵ · tr. 13</option><option value="17">Lộc chuyển Kỵ · tr. 15</option><option value="19">Quyền chuyển Kỵ · tr. 17</option><option value="20">Xuyến liên Thể Dụng · tr. 18</option><option value="65">Lộc Kỵ hợp tham · tr. 63</option><option value="85">Phụ lục tượng ý · tr. 83</option><option value="151">Ví dụ Phương viên · tr. 149</option></select></label>
+        <div class="doc-toolbar" aria-label="Điều hướng trang"><button type="button" class="btn small-btn" id="doc-prev">← Trang trước</button><label>Trang PDF <input id="doc-page" type="number" min="1" value="1" inputmode="numeric" /></label><span id="doc-total">/ —</span><button type="button" class="btn small-btn" id="doc-next">Trang sau →</button><button type="button" class="btn small-btn" id="doc-zoom-out" aria-label="Thu nhỏ">−</button><span id="doc-zoom">100%</span><button type="button" class="btn small-btn" id="doc-zoom-in" aria-label="Phóng to">＋</button></div>
+        <form id="doc-search-form" class="doc-toolbar"><label>Tìm trong chữ PDF <input id="doc-search" type="search" placeholder="Nhập từ khóa" /></label><button type="submit" class="btn small-btn">Tìm</button><button type="button" class="btn small-btn" id="doc-cancel-search">Dừng tìm</button></form>
+        <p id="doc-status" class="hint" role="status" aria-live="polite">Đang mở giáo trình…</p>
+        <div id="doc-results" class="doc-results"></div>
+        <div id="doc-viewport" class="doc-viewport" tabindex="0" aria-label="Trang tài liệu PDF"><div id="doc-canvas-slot"></div></div>
       </div>
     </section>
 

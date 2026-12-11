@@ -22,6 +22,18 @@ cpSync(join(root, "web"), out, { recursive: true });
   writeFileSync(idx, readFileSync(idx, "utf8").replace("__BUILD__", stamp));
 }
 
+// PDF.js và font/cmap dùng tại chỗ, không gọi CDN trong WebView offline.
+const pdfjs = join(root, "node_modules", "pdfjs-dist");
+const pdfjsOut = join(out, "pdfjs");
+mkdirSync(pdfjsOut, { recursive: true });
+for (const file of ["pdf.min.mjs", "pdf.worker.min.mjs"]) {
+  const src = join(pdfjs, "build", file);
+  if (!existsSync(src)) throw new Error(`Thiếu ${src} — chạy npm install trước`);
+  cpSync(src, join(pdfjsOut, file));
+}
+cpSync(join(root, "web", "js", "pdf-worker.mjs"), join(pdfjsOut, "worker.mjs"));
+for (const dir of ["cmaps", "standard_fonts"]) cpSync(join(pdfjs, dir), join(pdfjsOut, dir), {recursive:true});
+
 // 2) Runtime Pyodide (chỉ các file cần thiết để chạy Python stdlib)
 const pyodideDir = join(root, "node_modules", "pyodide");
 const pyodideOut = join(out, "pyodide");
