@@ -85,7 +85,7 @@ test("lập lá số: bàn số 12 cung + dải hạn + chú giải chỉ trong 
   const labels = $$("#board .cell .luu-thoi").map((el) => el.textContent.trim());
   assert.equal(labels.length, 12);
   assert.equal(new Set(labels).size, 12);
-  assert.ok(labels.includes("LT TÝ") && labels.includes("LT HỢI"));
+  assert.ok(labels.includes("G TÝ") && labels.includes("G HỢI"));
   assert.ok($("#han-strip-slot").innerHTML.includes("ĐV"));
   assert.ok($("#la-so-result").innerHTML.includes("board-legend"));
   assert.match($("#board .center-info").textContent, /Cân lượng/);
@@ -97,6 +97,15 @@ test("lập lá số: bàn số 12 cung + dải hạn + chú giải chỉ trong 
   assert.ok(!$("#la-so-result").innerHTML.includes("an-sao-index"), "tab Lá số không chứa tài liệu an sao");
 });
 
+// Kiểm tra việc chuyển tab và yêu cầu mở sách. PDF.js và canvas được kiểm thử trong document-reader.
+function followNamPhaiLink(button, page) {
+  assert.equal(button.dataset.docBook, 'nam-phai');
+  click(button);
+  assert.equal($('.view.active').id, 'view-tai-lieu');
+  assert.match($('#doc-title').textContent, /Tử Vi Nam Phái/);
+  assert.equal($('#doc-page').value, String(page));
+}
+
 test("Cách cục: chọn câu phú khớp hoặc bộ cũ, không lẫn nguồn", () => {
   click($('.fn[data-view="view-cach"]'));
   assert.match($("#cach-result").textContent, /Mệnh Lý Thiên Cơ/);
@@ -104,6 +113,8 @@ test("Cách cục: chọn câu phú khớp hoặc bộ cũ, không lẫn nguồn
   assert.ok($('[data-cach-filter="phu"]').classList.contains("active"));
   assert.match($("#cach-result").textContent, /Tử Vi Phá Quân tọa mệnh/);
   assert.match($("#cach-result").textContent, /PDF 113/);
+  followNamPhaiLink($('#cach-result .prose [data-doc-page="113"]'), 113);
+  click($('.fn[data-view="view-cach"]'));
   click($('[data-cach-filter="cu"]'));
   assert.match($("#cach-result").textContent, /chưa đối chiếu/);
   click($('[data-cach-filter="all"]'));
@@ -117,12 +128,18 @@ test("tra cứu nguyên văn sách và đoạn sao tại cung của lá số", a
   await waitFor(() => $("#book-search-results").textContent.includes("trang chứa từ khóa"));
   assert.match($("#book-search-results").textContent, /PDF 155/);
   assert.match($("#book-search-results").textContent, /không phải/);
+  $('#book-search-results .source-page').open = true;
+  followNamPhaiLink($('#book-search-results [data-doc-page="155"]'), 155);
   click($('.fn[data-view="view-sao"]'));
   const button = $('[data-sao-luan="Tử vi"]');
   assert.ok(button);
   click(button);
   await waitFor(() => button.closest('.star-row').querySelector('.star-source .source-page'));
   assert.match(button.closest('.star-row').querySelector('.star-source').textContent, /không phải tất cả điều kiện/);
+  const excerpt = button.closest('.star-row').querySelector('.source-page');
+  excerpt.open = true;
+  followNamPhaiLink(excerpt.querySelector('[data-doc-page]'), excerpt.querySelector('summary').textContent.match(/PDF (\d+)/)[1]);
+  click($('.fn[data-view="view-sao"]'));
   assert.equal(button.getAttribute('aria-expanded'),'true');
   click(button);
   assert.equal(button.getAttribute('aria-expanded'),'false');
@@ -143,7 +160,7 @@ test("Lưu thời tự hiện trên lá số, cập nhật khi sang canh và cho
     submit($("#form-birth"));
     assert.equal(JSON.parse(win.localStorage.getItem("tuvi.last.v1")).view.gio_xem, 1);
     assert.match($("#board .center-info .ci-han").textContent, /Tý · tự động/);
-    assert.match($("#han-strip-slot").textContent, /LT.*giờ Tý · tự động/s);
+    assert.match($("#han-strip-slot").textContent, /L\.giờ.*giờ Tý · tự động/s);
     assert.ok($("#board .luu-line b.cur"));
     now += 60_000; // 01:00, sang giờ Sửu
     win.dispatchEvent(new win.Event("focus"));
@@ -486,6 +503,8 @@ test("phi hóa: chạm cung để xem đường đi ra, đi vào, cả hai và t
     change("#phi-table", "current");
     click($("#phi-panel-slot [data-doc-page='11']"));
     assert.equal($(".view.active").id, "view-tai-lieu");
+    assert.match($("#doc-title").textContent, /Phi Tinh/);
+    assert.equal($("#doc-page").value, "11");
     click($('.fn[data-view="view-la-so"]'));
     assert.equal($$("#phi-lines .phi-path").length, 4);
     assert.equal($$("#board-lines line").length, 0, "không chồng đường tam hợp và phi hóa");
@@ -555,4 +574,25 @@ test('danh mục cách cục có thể mở, tìm không dấu và xem trang ngu
   $('#cach-catalog-query').value='song loc giap'; submit($('#cach-catalog-form'));
   await waitFor(() => $('#cach-catalog-results').textContent.includes('Song Lộc giáp Mệnh'));
   assert.match($('#cach-catalog-results').textContent,/PDF 713/);
+  $('#cach-catalog-results .source-page').open = true;
+  followNamPhaiLink($('#cach-catalog-results [data-doc-page="713"]'), 713);
+});
+
+test('danh mục: tách cách còn thiếu, cấu trúc không an được và quy tắc có thể tự xét', async () => {
+  click($('.fn[data-view="view-cach"]'));
+  $('#cach-catalog').open=true;
+  const scope=$('#cach-catalog-scope'), query=$('#cach-catalog-query');
+  const choose = value => { scope.value=value; scope.dispatchEvent(new win.Event('change',{bubbles:true})); };
+  query.value=''; choose('manual');
+  await waitFor(()=>$('#cach-catalog-results').textContent.includes('Tứ chính đồng lâm'));
+  assert.equal($$('#cach-catalog-results details').length,10);
+  assert.match($('#cach-catalog-results').textContent,/Không thể an/);
+  choose('structure');
+  await waitFor(()=>$('#cach-catalog-results').textContent.includes('Chỉ cấu trúc'));
+  assert.equal($$('#cach-catalog-results details').length,8);
+  query.value='truc la tam han'; choose('auto');
+  await waitFor(()=>$('#cach-catalog-results').textContent.includes('Sát Phá Lang'));
+  assert.equal($$('#cach-catalog-results details').length,1);
+  assert.match($('#cach-catalog-results summary').textContent,/PDF 101/);
+  assert.doesNotMatch($('#cach-catalog-results').textContent,/Tứ chính đồng lâm/);
 });

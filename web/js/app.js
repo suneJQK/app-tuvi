@@ -113,7 +113,7 @@ const VIEWS = ["la-so", "van", "cach", "an-sao", "sao", "ho-so", "tai-lieu"];
 const documentReader = createDocumentReader();
 
 /** Chuyển tab. Nhận cả "van" và "view-van" (data-view trong menu có tiền tố view-). */
-function navigate(name) {
+function navigate(name, {docPage, docBook} = {}) {
   let view = String(name || "").replace(/^view-/, "");
   if (view === "new") {
     showForm(true);
@@ -126,7 +126,7 @@ function navigate(name) {
   });
   try { window.scrollTo({ top: 0 }); } catch { /* jsdom/không hỗ trợ */ }
   if (view === "ho-so") renderProfilesView();
-  if (view === "tai-lieu") void documentReader.ensureOpen();
+  if (view === "tai-lieu") void documentReader.ensureOpen(docPage, docBook);
   if (view === "la-so" && state.result) { drawRelations(state.selected); drawPhiHoa(); }
 }
 
@@ -583,8 +583,11 @@ function bindEvents() {
   $("#btn-phi").addEventListener("click", () => setPhiEnabled(!state.phi.enabled));
   $("#phi-panel-slot").addEventListener("click", (ev) => {
     if (ev.target.closest("[data-phi-close]")) setPhiEnabled(false);
+  });
+  // Mở thẳng trang được dẫn, không tải giáo trình Phi Tinh trước khi mở Nam phái.
+  $("main").addEventListener("click", (ev) => {
     const reference = ev.target.closest("[data-doc-page]");
-    if (reference) { navigate("tai-lieu"); void documentReader.openDefault(Number(reference.dataset.docPage)); }
+    if (reference) navigate("tai-lieu", reference.dataset);
   });
   $("#phi-panel-slot").addEventListener("change", (ev) => {
     if (ev.target.id === "phi-source") {
@@ -625,7 +628,7 @@ function bindEvents() {
     slot.textContent = "Đang lập danh mục…";
     try {
       catalogData ||= (await import("./nam-phai-page-data.js")).default;
-      catalogItems = searchCachCatalog(catalogData, $("#cach-catalog-query").value);
+      catalogItems = searchCachCatalog(catalogData, $("#cach-catalog-query").value, $("#cach-catalog-scope").value);
       slot.innerHTML = renderCachCatalog(catalogItems);
     } catch { slot.textContent = "Không nạp được danh mục. Hãy thử lại."; }
   };
@@ -633,6 +636,7 @@ function bindEvents() {
     if ($("#cach-catalog").open && !catalogData) showCatalog();
   });
   $("#cach-catalog-form").addEventListener("submit", ev => { ev.preventDefault(); showCatalog(); });
+  $("#cach-catalog-scope").addEventListener("change", showCatalog);
   $("#cach-catalog-results").addEventListener("click", ev => {
     const btn = ev.target.closest("[data-cach-offset]");
     if (btn) $("#cach-catalog-results").innerHTML = renderCachCatalog(catalogItems, Number(btn.dataset.cachOffset));

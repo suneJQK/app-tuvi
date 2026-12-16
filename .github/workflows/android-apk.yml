@@ -38,6 +38,19 @@ jobs:
         working-directory: android
         run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon
 
+      - name: Chạy APK trên Android Emulator
+        uses: ReactiveCircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          script: |
+            adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+            adb shell am start -W -n vn.tuvi.app/.MainActivity
+            adb shell pidof vn.tuvi.app
+
       - name: Tải APK lên artifact
         uses: actions/upload-artifact@v4
         with:

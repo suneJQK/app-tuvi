@@ -1,8 +1,10 @@
 import { test } from 'node:test';
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import corpus from '../web/js/nam-phai-source-data.js';
 import book from '../web/js/nam-phai-page-data.js';
-import { sectionsForStar, renderStarSource, searchBook, renderBookResults, indexCachSections, searchCachCatalog, renderCachCatalog } from '../web/js/nam-phai-source.js';
+import { MANUAL, NAM_PHAI_RULES } from '../web/js/nam-phai-catalog.js';
+import { sectionsForStar, renderStarSource, searchBook, renderBookResults, indexCachSections, searchCachCatalog, renderCachCatalog, renderNamPhaiNote } from '../web/js/nam-phai-source.js';
 
 test('chỉ mục có đủ trang nguồn và không gộp nhầm sao, cung', () => {
   assert.equal(corpus.entries.length,268);
@@ -41,6 +43,16 @@ test('nội dung trích xuất được escape; không khẳng định nguyên �
   assert.match(html,/không phải tất cả điều kiện/); assert.match(html,/PDF 107/);
 });
 
+test('chỉ liên kết trang Nam phái trong ghi chú, không biến văn bản trích thành HTML', () => {
+  const note = renderNamPhaiNote('PDF 101, 411, 880–881 và 922. <img> PDF 1001');
+  const pages = [...note.matchAll(/data-doc-book="nam-phai" data-doc-page="(\d+)"/g)].map(m => Number(m[1]));
+  assert.deepEqual(pages, [101,411,880,881,922]);
+  assert.match(note, /&lt;img&gt; PDF 1001/);
+  const html = renderBookResults({pages:[{page:155, text:'PDF 100 <svg>'}]});
+  assert.match(html, /data-doc-page="155"/);
+  assert.match(html, /<pre>PDF 100 &lt;svg&gt;<\/pre>/);
+});
+
 test('tìm toàn bộ lớp chữ theo trang, không phân biệt dấu; phân trang và báo trang không OCR', () => {
   assert.equal(book.pages.length,1000);
   assert.deepEqual(book.pages.flatMap((x,i)=>x ? [] : [i+1]),[1,2,10,999,1000]);
@@ -68,4 +80,70 @@ test('danh mục các mục cách cục giữ đúng trang, không coi là đã 
   assert.match(renderCachCatalog([{heading:'<img>',star:'<svg>',page:10,pages:[{page:10,text:'<script>'}]}]),/&lt;script&gt;/);
   assert.doesNotMatch(renderCachCatalog([{heading:'<img>',star:'x',page:10,pages:[]}]),/<img>/);
   assert.deepEqual(indexCachSections({pages:[]}),[]);
+});
+
+test('đối soát đủ 172 mục: mỗi số mục nối đúng trang, không coi dẫn chiếu là quy tắc mới', () => {
+  const numbered=searchCachCatalog(book,'','numbered');
+  const keys=new Set(numbered.map(e=>e.key));
+  assert.equal(keys.size,172);
+  for (const t of [...NAM_PHAI_RULES.values(),...MANUAL]) {
+    if (!t.key) continue;
+    for (const key of [t.key,...(t.related||[])]) assert.ok(keys.has(key),`${t.name}: ${key}`);
+  }
+  for (const e of numbered) {
+    const section=e.pages[0].text.trim().split(/\s+/)[0];
+    assert.equal(e.key,`${e.page}/${section}`);
+    assert.ok(e.pointer || e.targets.length,`chưa rà ${e.key}`);
+  }
+  assert.deepEqual(numbered.filter(e=>e.pointer).map(e=>e.key),['695/5.3']);
+  assert.equal(numbered.filter(e=>e.targets.some(t=>t.id)).length,165);
+  assert.equal(numbered.filter(e=>e.targets.some(t=>t.reason)).length,6);
+  assert.deepEqual(numbered.filter(e=>e.targets.length>1).map(e=>e.key),['549/4.1']);
+  const unique=searchCachCatalog(book,'','auto');
+  const limited=searchCachCatalog(book,'','structure');
+  const manual=searchCachCatalog(book,'','manual');
+  assert.equal(unique.length,115);
+  assert.equal(limited.length,8);
+  assert.equal(manual.length,10);
+  assert.deepEqual(new Set([...unique,...limited].map(e=>e.targets[0].id)),new Set(NAM_PHAI_RULES.keys()));
+  assert.ok(manual.every(e=>e.targets[0].reason && !e.targets[0].id));
+  assert.ok(limited.every(e=>e.targets[0].limitation));
+  const extras=searchCachCatalog(book,'','extra');
+  assert.equal(extras.length,31);
+  const all=searchCachCatalog(book);
+  assert.equal(all.length,203);
+  assert.match(renderCachCatalog(all),/115<\/b> cách có nhánh tự xét .*8<\/b> chỉ xét cấu trúc .*10<\/b> cần tra thủ công/);
+  for(const e of extras) for (const p of e.pages) assert.equal(p.text,book.pages[p.page-1]);
+  assert.deepEqual(searchCachCatalog({pages:[]},''),[]);
+});
+
+test('tìm cả tên khác, mục bổ sung và lý do chưa thể tự xét, giữ riêng bản gốc', () => {
+  assert.equal(searchCachCatalog(book,'truc la tam han','auto')[0].heading,'Sát Phá Lang');
+  assert.equal(searchCachCatalog(book,'Sát, Phá, Lang cách','auto')[0].heading,'Sát Phá Lang');
+  assert.equal(searchCachCatalog(book,'co-nguyet-dong-luong','auto').length,1);
+  const thienDong=searchCachCatalog(book,'thien dong','auto');
+  assert.ok(thienDong.some(e=>e.heading==='Cơ Nguyệt Đồng Lương'));
+  assert.match(renderCachCatalog(thienDong),/Thiên Đồng · PDF 270/);
+  assert.equal(searchCachCatalog(book,'sat pha lang','numbered').length,0);
+  assert.equal(searchCachCatalog(book,'song loc trieu vien','auto').length,1);
+  assert.equal(searchCachCatalog(book,'phong van te hoi','manual').length,1);
+  assert.equal(searchCachCatalog(book,'phong van te hoi','auto').length,0);
+  const linked=searchCachCatalog(book,'tu phu trieu vien','numbered');
+  assert.equal(linked.length,2);
+  assert.match(renderCachCatalog(linked),/xem mục chính PDF 104/);
+  assert.match(renderCachCatalog(searchCachCatalog(book,'kim du phu','structure')),/Chỉ cấu trúc/);
+  assert.match(renderCachCatalog(searchCachCatalog(book,'tu chinh dong lam','manual')),/Không thể an/);
+  const html=renderCachCatalog([{heading:'A',page:9,star:'<img>',pages:[],targets:[{name:'<svg>',reason:'<script>'}]}]);
+  assert.doesNotMatch(html,/<img>|<svg>|<script>/);
+});
+
+test('51 tên của bộ cũ đều tra được trong danh mục nhưng không tạo bản sao quy tắc', () => {
+  const old=JSON.parse(readFileSync(new URL('../engine/data/cach_cuc.json',import.meta.url),'utf8'));
+  const seen=new Set();
+  for (const {name} of old) {
+    const entries=['auto','structure'].flatMap(scope=>searchCachCatalog(book,name,scope));
+    assert.equal(entries.length,1,name);
+    seen.add(entries[0].targets[0].id);
+  }
+  assert.equal(seen.size,old.length);
 });

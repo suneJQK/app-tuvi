@@ -135,12 +135,27 @@
     <!-- 3. Cách cục -->
     <section id="view-cach" class="view">
       <div id="cach-empty" class="card empty">Hãy lập lá số trước.</div>
-      <div id="cach-result"></div>
-      <details class="card source-search" id="cach-catalog"><summary>Danh mục cách cục trong các chương của sách Nam phái</summary>
-        <p class="hint">Tra tên các mục được sách đánh số; đây là chỉ mục tự trích, không tự khẳng định khớp lá số.</p>
-        <form id="cach-catalog-form" class="doc-toolbar"><label>Tên cách hoặc sao <input id="cach-catalog-query" type="search" placeholder="Ví dụ: Song Lộc" /></label><button class="btn small-btn" type="submit">Lọc danh mục</button></form>
+      <details class="card source-search" id="cach-catalog"><summary>Danh mục cách cục Nam phái · Phạm vi tự xét</summary>
+        <p class="hint">Tìm theo tên, tên khác hoặc chương sao. Lọc theo tình trạng để bỏ các mục dẫn chiếu và xem những cách còn cần tra thủ công.</p>
+        <form id="cach-catalog-form" class="doc-toolbar">
+          <label>Tên cách hoặc sao <input id="cach-catalog-query" type="search" placeholder="Ví dụ: Sát Phá Lang" /></label>
+          <label>Phạm vi <select id="cach-catalog-scope">
+            <option value="all">Tất cả mục</option>
+            <optgroup label="Theo tình trạng · không lặp">
+              <option value="auto">Có nhánh tự xét</option>
+              <option value="structure">Chỉ xét cấu trúc</option>
+              <option value="manual">Cần tra thủ công</option>
+            </optgroup>
+            <optgroup label="Theo nguồn">
+              <option value="numbered">Mục đánh số</option>
+              <option value="extra">Mục bổ sung</option>
+            </optgroup>
+          </select></label>
+          <button class="btn small-btn" type="submit">Lọc danh mục</button>
+        </form>
         <div id="cach-catalog-results" role="status" aria-live="polite"></div>
       </details>
+      <div id="cach-result"></div>
       <details class="card source-search"><summary>Tìm trong lớp chữ của tài liệu Nam phái</summary>
         <p class="hint">Tìm từ khóa trong chữ trích xuất của tài liệu. Kết quả là trang tham khảo, không tự xác nhận mọi điều kiện khớp lá số; 995/1.000 trang có lớp chữ; 5 trang không có chữ trích xuất và chưa được OCR.</p>
         <form id="book-search-form" class="doc-toolbar"><label>Từ khóa <input id="book-search-query" type="search" placeholder="Ví dụ: Cơ Lương" /></label><button type="submit" class="btn small-btn">Tìm trong sách</button></form>
@@ -168,19 +183,35 @@
     <section id="view-tai-lieu" class="view">
       <div class="card doc-reader">
         <div class="card-head"><h2>Đọc tài liệu PDF</h2></div>
-        <p class="hint">Giáo trình có sẵn trong ứng dụng. PDF bạn thêm được lưu trên thiết bị này, không tải lên máy chủ (tối đa 30 MB mỗi file).</p>
         <section class="doc-library" aria-labelledby="doc-library-heading">
           <h3 id="doc-library-heading">Danh sách tài liệu</h3>
-          <div class="doc-library-item"><div class="doc-library-info"><strong>Giáo trình Phi Tinh Lương phái bản nội bộ</strong><span>Có sẵn trong ứng dụng</span></div><button type="button" class="btn small-btn" id="doc-default">Mở giáo trình</button></div>
+          <div class="doc-library-item">
+            <div class="doc-library-info"><strong id="doc-default-name">Giáo trình Phi Tinh Lương phái bản nội bộ</strong><span>Có sẵn · 162 trang</span></div>
+            <button type="button" class="btn small-btn" id="doc-default" aria-describedby="doc-default-name">Mở Phi Tinh</button>
+          </div>
+          <div class="doc-library-item">
+            <div class="doc-library-info"><strong id="doc-nam-phai-name">Mệnh Lý Thiên Cơ – Tử Vi Nam Phái</strong><span>Có sẵn · 1.000 trang</span></div>
+            <button type="button" class="btn small-btn" id="doc-nam-phai" aria-describedby="doc-nam-phai-name">Mở Nam phái</button>
+          </div>
           <ul id="doc-library-list" class="doc-library-list"></ul>
           <label class="doc-upload">Thêm tài liệu PDF <input type="file" id="doc-file" accept="application/pdf,.pdf" /></label>
+          <p class="hint">PDF bạn thêm chỉ lưu trên thiết bị này, không tải lên máy chủ (tối đa 30 MB mỗi file).</p>
           <p id="doc-library-status" class="hint" role="status" aria-live="polite"></p>
         </section>
-        <p id="doc-title" class="doc-title">Giáo trình Phi Tinh Lương phái bản nội bộ</p>
-        <label>Mục lục giáo trình <select id="doc-chapter"><option value="">Chọn mục</option><option value="1">Mục lục · PDF 1</option><option value="5">Giới thiệu · tr. 3</option><option value="9">Ba trụ cột · tr. 7</option><option value="11">Phương viên · tr. 9</option><option value="15">Kỵ chuyển Kỵ · tr. 13</option><option value="17">Lộc chuyển Kỵ · tr. 15</option><option value="19">Quyền chuyển Kỵ · tr. 17</option><option value="20">Xuyến liên Thể Dụng · tr. 18</option><option value="65">Lộc Kỵ hợp tham · tr. 63</option><option value="85">Phụ lục tượng ý · tr. 83</option><option value="151">Ví dụ Phương viên · tr. 149</option></select></label>
-        <div class="doc-toolbar" aria-label="Điều hướng trang"><button type="button" class="btn small-btn" id="doc-prev">← Trang trước</button><label>Trang PDF <input id="doc-page" type="number" min="1" value="1" inputmode="numeric" /></label><span id="doc-total">/ —</span><button type="button" class="btn small-btn" id="doc-next">Trang sau →</button><button type="button" class="btn small-btn" id="doc-zoom-out" aria-label="Thu nhỏ">−</button><span id="doc-zoom">100%</span><button type="button" class="btn small-btn" id="doc-zoom-in" aria-label="Phóng to">＋</button></div>
-        <form id="doc-search-form" class="doc-toolbar"><label>Tìm trong chữ PDF <input id="doc-search" type="search" placeholder="Nhập từ khóa" /></label><button type="submit" class="btn small-btn">Tìm</button><button type="button" class="btn small-btn" id="doc-cancel-search">Dừng tìm</button></form>
-        <p id="doc-status" class="hint" role="status" aria-live="polite">Đang mở giáo trình…</p>
+        <p id="doc-title" class="doc-title"></p>
+        <label>Mục lục <select id="doc-chapter" disabled><option value="">Chọn mục</option></select></label>
+        <div class="doc-toolbar" aria-label="Điều hướng trang">
+          <button type="button" class="btn small-btn" id="doc-prev" aria-label="Trang trước">← <span>Trước</span></button>
+          <label>Trang PDF <input id="doc-page" type="number" min="1" value="1" inputmode="numeric" /></label><span id="doc-total">/ —</span>
+          <button type="button" class="btn small-btn" id="doc-next" aria-label="Trang sau"><span>Sau</span> →</button>
+          <div class="doc-zoom-tools">
+            <button type="button" class="btn small-btn" id="doc-zoom-out" aria-label="Thu nhỏ">−</button>
+            <span id="doc-zoom">100%</span>
+            <button type="button" class="btn small-btn" id="doc-zoom-in" aria-label="Phóng to">+</button>
+          </div>
+        </div>
+        <form id="doc-search-form" class="doc-toolbar"><label>Tìm trong chữ PDF <input id="doc-search" type="search" placeholder="Có thể gõ không dấu" /></label><button type="submit" class="btn small-btn">Tìm</button><button type="button" class="btn small-btn" id="doc-cancel-search">Dừng tìm</button></form>
+        <p id="doc-status" class="hint" role="status" aria-live="polite">Đang mở tài liệu…</p>
         <div id="doc-results" class="doc-results"></div>
         <div id="doc-viewport" class="doc-viewport" tabindex="0" aria-label="Trang tài liệu PDF"><div id="doc-canvas-slot"></div></div>
       </div>

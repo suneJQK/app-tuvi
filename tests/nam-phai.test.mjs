@@ -277,3 +277,298 @@ test('cách mới phân biệt hai bên giáp, tam hợp, lục hợp, can năm 
   const f=chart('Tý'); atMenh(f,'Lộc tồn','Thiên không','Địa kiếp'); assert.ok(has(f,'loc-phung-xung-pha'));
   f.palaces.find(p=>p.dia_chi==='Tý').phu_tinh.pop(); assert.equal(has(f,'loc-phung-xung-pha'),undefined);
 });
+
+// Các bàn rút gọn dưới đây cô lập từng điều kiện, kể cả một số cấu trúc
+// chỉ có thể dựng nhân tạo. tests/engine.test.mjs kiểm tra khả năng an thực sự.
+const mains = new Set(['Tử vi','Thiên cơ','Thái dương','Vũ khúc','Thiên đồng','Liêm trinh',
+  'Thiên phủ','Thái âm','Tham lang','Cự môn','Thiên tướng','Thiên lương','Thất sát','Phá quân']);
+function board(branch, stars, {can, gio, than, triet, tuan, tuyet, han}={}) {
+  const c = chart(branch,can);
+  c.birth = {gio_sinh:gio};
+  for (const p of c.palaces) {
+    p.than_cu = p.dia_chi===than;
+    p.tuan = p.dia_chi===tuan;
+    p.triet = p.dia_chi===triet;
+    if (p.dia_chi===tuyet) p.trang_sinh = 'Tuyệt';
+    for (const name of stars[p.dia_chi] || []) add(c,p.dia_chi,name,mains.has(name));
+  }
+  if (han) {
+    c.chart = {viewing:{year:2026}};
+    c.han = han;
+  }
+  return c;
+}
+
+const numbered = [
+  ['bach-quan-trieu-cung',103,'Ngọ',{Ngọ:['Tử vi','Thiên mã'],Dần:['Tả phù','Hữu bật','Lộc tồn'],Tuất:['Văn xương','Văn khúc'],Tý:['Thiên khôi','Thiên việt']}],
+  ['tai-da-co-quan',103,'Dần',{Dần:['Tử vi','Lộc tồn'],Tuất:['Thiên mã']}],
+  ['vo-dao-chi-quan',103,'Sửu',{Sửu:['Tử vi'],Mùi:['Hỏa tinh','Đà la'],Dậu:['Linh tinh','Kình dương']}],
+  ['quan-than-sang-hoi',104,'Dần',{Dần:['Tử vi','Thiên phủ'],Ngọ:['Thiên tướng','Tả phù','Văn xương'],Thân:['Hữu bật','Văn khúc']}],
+  ['tu-phu-trieu-vien',104,'Dần',{Dần:['Vũ khúc','Thiên tướng','Lộc tồn'],Ngọ:['Tử vi'],Tuất:['Thiên phủ']}],
+  ['cuc-huong-ly-minh',105,'Ngọ',{Ngọ:['Tử vi']}],
+  ['de-ngo-hung-do',107,'Tý',{Tý:['Tử vi'],Thìn:['Linh tinh']}],
+  ['nhat-chieu-loi-mon',195,'Mão',{Mão:['Thái dương','Thiên lương','Lộc tồn']},{gio:'Thìn',can:'Ất'}],
+  ['nhat-nguyet-phan-boi',195,'Sửu',{Thìn:['Thái âm'],Tuất:['Thái dương']}],
+  ['nhat-nguyet-chieu-bich',195,'Thìn',{Thìn:['Phá quân','Tả phù'],Mùi:['Thái dương','Thái âm'],Thân:['Hóa khoa']}],
+  ['dan-tri-qua-tri',196,'Dậu',{Tỵ:['Thái dương'],Dậu:['Thái âm']}],
+  ['linh-xuong-da-vu',234,'Thìn',{Thìn:['Vũ khúc'],Tý:['Linh tinh','Văn xương'],Tuất:['Đà la']},{can:'Nhâm'}],
+  ['liem-trinh-van-vu',302,'Dần',{Dần:['Liêm trinh'],Thân:['Văn xương','Văn khúc']}],
+  ['quyen-tinh-trieu-vien',302,'Mùi',{Mùi:['Liêm trinh']}],
+  ['sat-cung-liem-trinh',302,'Mão',{Mão:['Thất sát'],Hợi:['Liêm trinh'],Dậu:['Thiên hình']}],
+  ['liem-trinh-lo-thuong',303,'Sửu',{Sửu:['Thất sát','Liêm trinh'],Mùi:['Hóa kị']}],
+  ['sinh-bat-phung-thoi',303,'Tỵ',{Tỵ:['Liêm trinh']},{tuan:'Tỵ'}],
+  ['phu-tuong-trieu-vien',342,'Dần',{Ngọ:['Thiên phủ','Thiên khôi'],Tuất:['Thiên tướng']}],
+  ['thien-luong-cung-nguyet',373,'Mão',{Mão:['Thái âm'],Mùi:['Thiên lương'],Dậu:['Thiên hình']}],
+  ['nguyet-lang-thien-mon',373,'Hợi',{Hợi:['Thái âm'],Mão:['Lộc tồn']},{gio:'Tý'}],
+  ['quan-tu-tai-da',409,'Tý',{Tý:['Tham lang','Thiên hình','Hỏa tinh'],Ngọ:['Văn xương']}],
+  ['phiem-thuy-dao-hoa',410,'Tý',{Tý:['Tham lang','Thiên hình'],Thìn:['Hóa kỵ','Hỏa tinh']}],
+  ['cu-phung-tu-sat',448,'Sửu',{Sửu:['Cự môn'],Mùi:['Đà la']},{than:'Mùi'}],
+  ['ky-am',448,'Tý',{Mùi:['Cự môn','Hóa kị']},{can:'Đinh'}],
+  ['loc-ma-boi-an',485,'Dần',{Dần:['Thiên tướng','Thiên mã','Lộc tồn']}],
+  ['van-luong-chan-ky',513,'Mão',{Mão:['Thiên lương','Văn khúc'],Mùi:['Hữu bật']}],
+  ['sat-cu-tuyet-dia',550,'Hợi',{Hợi:['Thất sát','Hỏa tinh'],Mão:['Kình dương']},{tuyet:'Hợi'}],
+  ['hao-cu-loc-vi',585,'Tý',{Thìn:['Phá quân']}],
+  ['van-tinh-ngo-giap',619,'Tỵ',{Tỵ:['Văn xương'],Thìn:['Địa không'],Ngọ:['Địa kiếp']}],
+  ['khoa-tinh-ham',620,'Dần',{Tuất:['Thiên việt','Địa không','Hóa kỵ']}],
+  ['thien-at-cung-menh',655,'Sửu',{Sửu:['Tử vi','Thiên việt'],Mùi:['Thiên khôi'],Tỵ:['Hữu bật']}],
+  ['quyen-sat-hoa-loc',665,'Tuất',{Tuất:['Đà la'],Dần:['Thiên việt']}],
+  ['duong-da-diep-tinh',665,'Ngọ',{Ngọ:['Kình dương'],Thìn:['Đà la']},{can:'Mậu',than:'Thìn',han:{luu_nien:{cung_nam_dia_chi:'Ngọ'}}}],
+  ['duong-da-giap-ky',666,'Tý',{Tý:['Hóa kỵ','Lộc tồn'],Hợi:['Đà la'],Sửu:['Kình dương']}],
+  ['loc-suy-ma-khon',703,'Dần',{Tỵ:['Lộc tồn','Thiên mã','Địa không','Địa kiếp']},{triet:'Tỵ',han:{tieu_van:{dia_chi:'Tỵ'}}}],
+  ['loc-phung-luong-sat',716,'Dần',{Tỵ:['Hóa lộc','Địa không','Địa kiếp']},{tuan:'Tỵ'}],
+  ['loc-cu-no-boc',717,'Tý',{Tý:['Tử vi'],Tỵ:['Lộc tồn','Hóa quyền','Hóa lộc','Hữu bật']}],
+  ['thien-ma-lac-khong-vong',725,'Thìn',{Thân:['Thiên mã']},{tuan:'Thân'}],
+  ['quyen-loc-tuan-phung',733,'Hợi',{Mùi:['Hóa quyền'],Mão:['Hóa lộc']}],
+  ['khoa-tinh-phung-pha',755,'Tý',{Tý:['Hóa khoa'],Ngọ:['Kình dương']}],
+];
+const extra = [
+  ['nhat-nguyet-dong-lam',48,'Sửu',{Mùi:['Thái dương','Thái âm'],Tỵ:['Lộc tồn']}],
+  ['xuong-khuc-dong-cung',49,'Mùi',{Mão:['Thái dương'],Hợi:['Thái âm'],Mùi:['Văn xương','Văn khúc']},{gio:'Mão'}],
+  ['cu-nhat-cung-chieu',51,'Thân',{Dần:['Thiên đồng','Thiên lương'],Thìn:['Thái dương'],Tý:['Cự môn']}],
+  ['tu-phu-giap-menh',51,'Dần',{Sửu:['Tử vi'],Mão:['Thiên phủ']}],
+  ['sat-pha-lang',101,'Sửu',{Sửu:['Phá quân'],Tỵ:['Tham lang'],Dậu:['Thất sát']}],
+  ['van-ly-vo-van',205,'Mão',{Mão:['Thái dương','Thiên lương'],Dậu:['Địa không']}],
+  ['nhat-nguyet-tuong-chieu',206,'Thìn',{Thìn:['Thái dương'],Tuất:['Thái âm']}],
+  ['nhat-nguyet-tang-huy',206,'Tuất',{Tuất:['Thái dương'],Thìn:['Thái âm'],Ngọ:['Cự môn']}],
+  ['nhat-nguyet-tat-ach',223,'Ngọ',{Sửu:['Thái dương','Thái âm']}],
+  ['nhat-nguyet-giap-menh',233,'Mùi',{Mùi:['Vũ khúc','Tham lang','Tả phù'],Ngọ:['Thái dương'],Thân:['Thái âm']}],
+  ['quan-than-khanh-hoi',344,'Dần',{Dần:['Tử vi','Thiên phủ','Thiên việt'],Thân:['Hữu bật','Văn xương'],Tuất:['Vũ khúc'],Ngọ:['Thiên tướng','Tả phù','Văn khúc','Thiên khôi']}],
+  ['nguyet-chieu-han-dam',372,'Tuất',{Tuất:['Thái âm']}],
+  ['hinh-ky-giap-an',484,'Tỵ',{Dậu:['Thiên tướng'],Thân:['Hóa kỵ'],Tuất:['Kình dương']},{than:'Dậu'}],
+  ['ta-huu-dong-cung',641,'Mão',{Mùi:['Tả phù','Hữu bật','Thiên việt']},{than:'Mùi'}],
+  ['phu-bat-giap-menh',641,'Sửu',{Tý:['Tả phù'],Dần:['Hữu bật']}],
+  ['khoi-viet-giap-menh',654,'Thìn',{Mão:['Thiên khôi'],Tỵ:['Thiên việt']}],
+  ['bach-ho-tang-mon',672,'Mão',{Tý:['Kình dương','Bạch hổ']}],
+  ['menh-ly-phung-khong',702,'Ngọ',{Ngọ:['Địa không']}],
+  ['menh-ly-phung-kiep',709,'Ngọ',{Ngọ:['Địa kiếp']}],
+  ['thien-loc-trieu-vien',715,'Mão',{Mão:['Lộc tồn']},{can:'Ất'}],
+  ['pha-nhan',781,'Mùi',{Ngọ:['Thiên hình','Kình dương']}],
+  ['phuc-tho',804,'Dần',{Dần:['Phong cáo'],Ngọ:['Thiên khôi','Tả phù'],Tuất:['Hữu bật','Thiên việt']}],
+  ['phu-liem',881,'Dần',{Dần:['Liêm trinh'],Ngọ:['Thiên phủ']}],
+  ['nhat-minh-nhat-am',929,'Mão',{Sửu:['Thái dương','Thái âm']}],
+  ['bat-trach-mon',930,'Dần',{Tý:['Hóa quyền','Hóa lộc','Thiên hỉ']}],
+  ['duong-da-giap-khong',937,'Tý',{Hợi:['Đà la'],Sửu:['Kình dương']}],
+];
+
+for (const [group, cases] of [['40 cách trong mục đánh số',numbered], ['26 cách ngoài mục đánh số',extra]]) {
+  test(`${group}: đủ chứng cứ đúng trang, bỏ từng sao bắt buộc thì không khớp`, () => {
+    for (const [id,page,branch,stars,opts] of cases) {
+      const c=board(branch,stars,opts);
+      c.palaces.reverse(); // Không ngầm dựa vào thứ tự cung trong mảng.
+      const it=has(c,id);
+      assert.ok(it,`thiếu ${id}`);
+      assert.equal(it.pdfPage,page,id);
+      assert.equal(it.printedPage,page-10,id);
+      assert.ok(it.condition && it.note && it.name,id);
+      assert.equal(it.evidence.length,Object.values(stars).flat().length,id);
+      for (const p of c.palaces) for (const list of [p.chinh_tinh,p.phu_tinh]) {
+        for (let i=0;i<list.length;i++) {
+          const [star]=list.splice(i,1);
+          assert.ok(it.evidence.includes(`${star.ten} · ${p.cung} (${p.dia_chi})`),id);
+          assert.equal(has(c,id),undefined,`${id} thiếu ${star.ten} vẫn khớp`);
+          list.splice(i,0,star);
+        }
+      }
+    }
+  });
+}
+
+test('Cự Cơ đồng lâm dùng giới tính của birth, không cần trường tự tạo ở summary', () => {
+  const c=board('Mão',{Mão:['Cự môn','Thiên cơ','Lộc tồn']});
+  c.birth.gioi_tinh='Nam';
+  assert.match(has(c,'cu-co-dong-lam').extraEvidence,/Nam/);
+  c.summary.gioi_tinh='Nam'; c.birth.gioi_tinh='Nữ';
+  assert.equal(has(c,'cu-co-dong-lam'),undefined);
+  delete c.birth.gioi_tinh; delete c.summary.gioi_tinh;
+  assert.equal(has(c,'cu-co-dong-lam'),undefined);
+});
+
+test('Đồng Âm ở Điền phải có cát tinh và cát Hóa tại Điền, cát tinh ở Mệnh–Tài–Quan', () => {
+  const c=board('Dậu',{Tý:['Thiên đồng','Thái âm','Thiên khôi'],Thìn:['Hóa khoa']});
+  assert.equal(has(c,'nguyet-sinh-thuong-hai'),undefined);
+  add(c,'Sửu','Hữu bật');
+  const it=has(c,'nguyet-sinh-thuong-hai');
+  assert.match(it.condition,/Điền Trạch/);
+  assert.equal(it.evidence.length,5);
+  c.palaces.find(p=>p.dia_chi==='Thìn').phu_tinh=[];
+  add(c,'Dậu','Hóa khoa');
+  assert.equal(has(c,'nguyet-sinh-thuong-hai'),undefined,'không mượn cát Hóa bên Mệnh cho Điền');
+});
+
+test('Dùng đúng cung làm tâm khi xét ngoài Mệnh và không gán phú thủ Mệnh cho cung khác', () => {
+  const a=board('Dần',{Tuất:['Vũ khúc'],Dậu:['Thái dương'],Hợi:['Thái âm']});
+  assert.equal(has(a,'nhat-nguyet-giap-tai').pdfPage,258);
+  const b=board('Dần',{Hợi:['Tham lang'],Mão:['Văn khúc'],Tỵ:['Văn xương']});
+  assert.match(has(b,'tham-xuong-tham-khuc').condition,/Tử tức/);
+  const c=board('Dần',{Mùi:['Tham lang','Hỏa tinh']});
+  assert.equal(has(c,'hoa-tham').pdfPage,440);
+  assert.equal(saying(c,'phu-tham-hoa'),undefined);
+  const d=board('Thìn',{Tuất:['Thiên cơ','Thiên lương'],Tý:['Tả phù']});
+  assert.equal(has(d,'co-luong').pdfPage,156);
+  add(d,'Thìn','Thất sát',true);
+  assert.equal(has(d,'co-luong'),undefined);
+  const e=board('Dần',{Ngọ:['Thiên tướng'],Tỵ:['Hóa lộc'],Mùi:['Thiên lương']},{than:'Ngọ'});
+  assert.equal(has(e,'tai-am-giap-an').pdfPage,483);
+  assert.match(has(e,'tai-am-giap-an').extraEvidence,/Thân cư Quan lộc/);
+});
+
+test('Điều kiện loại trừ khác với dấu hiệu phá cách; không làm mất tổ hợp hoặc tính đôi', () => {
+  const a=board('Dần',{Dần:['Liêm trinh'],Ngọ:['Thiên phủ','Tả phù'],Tuất:['Thiên tướng']});
+  assert.equal(has(a,'phu-tuong-trieu-vien').breaking,undefined);
+  add(a,'Thân','Hoá kị');
+  const data=matchNamPhai(a).items.filter(it=>it.id==='phu-tuong-trieu-vien');
+  assert.equal(data.length,1);
+  assert.deepEqual(data[0].breaking,{page:342,evidence:['Hoá kị · Thiên di (Thân)']});
+  assert.ok(data[0].evidence.every(line=>!line.startsWith('Hoá kị')));
+  const html=renderCach(a);
+  assert.match(html,/Dấu hiệu phá cách/);
+  assert.match(html,/Phủ Tướng triều viên<\/h3>\s*<div class="cach-tags"><span class="cach-tag">Cách cục · Nam phái/);
+  assert.doesNotMatch(renderCach(a,'phu'),/Phủ Tướng triều viên/);
+  const b=board('Ngọ',{Ngọ:['Tử vi'],Tý:['Linh tinh']});
+  assert.equal(has(b,'cuc-huong-ly-minh'),undefined);
+  assert.equal(has(b,'vo-dao-chi-quan'),undefined);
+  assert.ok(has(b,'de-ngo-hung-do'));
+  const c=board('Mùi',{Mùi:['Liêm trinh','Thất sát','Địa kiếp'],Hợi:['Lộc tồn']});
+  assert.equal(has(c,'sat-cung-liem-trinh'),undefined);
+  assert.ok(has(c,'liem-trinh-lo-thuong'));
+  const d=board('Mùi',{Mão:['Thái dương'],Hợi:['Thái âm'],Mùi:['Kình dương']});
+  assert.deepEqual(has(d,'minh-chau').breaking,{page:49,evidence:['Kình dương · Mệnh (Mùi)']});
+});
+
+test('Phân biệt Không an theo giờ với Thiên Không theo năm và Không Vong', () => {
+  const c=board('Thìn',{Thìn:['Lộc tồn','Thiên không','Địa kiếp'],Tỵ:['Địa không']});
+  assert.equal(has(c,'loc-phung-xung-pha'),undefined);
+  assert.equal(has(c,'menh-ly-phung-khong'),undefined);
+  assert.ok(has(c,'menh-ly-phung-kiep'));
+  c.palaces.find(p=>p.dia_chi==='Tỵ').phu_tinh=[]; add(c,'Thìn','Địa không');
+  assert.ok(has(c,'loc-phung-xung-pha').evidence.includes('Địa không · Mệnh (Thìn)'));
+  assert.equal(has(c,'menh-ly-phung-kiep'),undefined);
+  assert.equal(has(c,'loc-phung-luong-sat'),undefined);
+  c.palaces.find(p=>p.cung==='Mệnh').tuan=true;
+  assert.match(has(c,'loc-phung-luong-sat').extraEvidence,/Tuần/);
+  const d=board('Dần',{Dần:['Liêm trinh','Thiên không','Địa không']});
+  assert.equal(has(d,'sinh-bat-phung-thoi'),undefined);
+});
+
+test('Thiếu hoặc mâu thuẫn giờ sinh, giờ giáp ngày đêm không được suy từ giờ xem', () => {
+  const c=board('Mão',{Mão:['Thái dương','Thiên lương','Lộc tồn']});
+  c.chart={viewing:{hour:7}};
+  assert.equal(has(c,'nhat-chieu-loi-mon'),undefined);
+  c.birth.gio_sinh_so=7;
+  assert.match(has(c,'nhat-chieu-loi-mon').extraEvidence,/Ngọ/);
+  c.birth.gio_sinh='Tý';
+  assert.equal(has(c,'nhat-chieu-loi-mon'),undefined);
+  const d=board('Hợi',{Hợi:['Thái âm'],Mão:['Văn xương']});
+  for (const h of [4,7,10]) {
+    d.birth.gio_sinh_so=h;
+    assert.equal(has(d,'nguyet-lang-thien-mon'),undefined);
+  }
+  d.birth.gio_sinh_so=12;
+  add(d,'Tỵ','Hỏa tinh');
+  assert.equal(has(d,'nguyet-lang-thien-mon').breaking,undefined,'không lấy sát tinh bên Di làm phá cách ở Mệnh');
+  add(d,'Hợi','Linh tinh');
+  assert.deepEqual(has(d,'nguyet-lang-thien-mon').breaking,{page:373,evidence:['Linh tinh · Mệnh (Hợi)']});
+});
+
+test('Trạng thái của chính tinh và vòng Tràng Sinh không bị thay bởi tên sao phụ', () => {
+  const a=board('Tý',{Tý:['Tử vi','Thiên khôi','Văn khúc'],Ngọ:['Thiên việt']});
+  a.palaces[0].chinh_tinh[0].dac_tinh='M'; // Tử Vi tại Tý bình theo PDF 103.
+  assert.equal(has(a,'thien-at-cung-menh'),undefined);
+  const b=board('Dần',{Dần:['Thất sát','Tuyệt','Hỏa tinh'],Ngọ:['Kình dương']});
+  assert.equal(has(b,'sat-cu-tuyet-dia'),undefined);
+  const c=board('Thân',{Thân:['Thiên tướng','Thiên mã'],Tý:['Lộc tồn']});
+  assert.equal(has(c,'loc-ma-boi-an'),undefined,'không thay đồng cung bằng hội chiếu');
+  const d=board('Tý',{Tý:['Phá quân','Lộc tồn']},{can:'Mậu'});
+  assert.equal(has(d,'anh-tinh-nhap-mieu'),undefined);
+  delete d.summary.can_chi_nam;
+  assert.equal(has(d,'anh-tinh-nhap-mieu'),undefined);
+});
+
+test('Các nhánh hạn cần đúng lớp, năm xem và vị trí; không chuyển sang sao bản mệnh', () => {
+  const c=board('Ngọ',{Ngọ:['Kình dương'],Thìn:['Đà la']},{can:'Bính',than:'Thìn'});
+  assert.equal(has(c,'duong-da-diep-tinh'),undefined);
+  c.chart={viewing:{year:2026}};
+  c.han={luu_nien:{cung_nam_dia_chi:'Mùi'}};
+  assert.equal(has(c,'duong-da-diep-tinh'),undefined);
+  c.han.luu_nien.cung_nam_dia_chi='Ngọ';
+  assert.match(renderCach(c),/Hạn 2026 \(Bính Ngọ\)/);
+  c.chart.viewing.year=2027; c.han.luu_nien.cung_nam_dia_chi='Mùi';
+  assert.equal(has(c,'duong-da-diep-tinh'),undefined);
+  const d=board('Dần',{Tỵ:['Lộc tồn','Thiên mã','Địa không','Địa kiếp','Hóa kỵ']},{han:{dai_van:{dia_chi:'Dần'}}});
+  assert.equal(has(d,'loc-suy-ma-khon'),undefined);
+  d.han.dai_van.dia_chi='Tỵ';
+  assert.match(has(d,'loc-suy-ma-khon').limitation,/lưu tinh/);
+});
+
+test('Không nhầm thế tam hợp, thế giáp, vô chính diệu hoặc bản ghi trùng sao', () => {
+  for (const stars of [{Sửu:['Tham lang','Phá quân'],Tỵ:['Thất sát']},
+    {Sửu:['Tham lang'],Tỵ:['Phá quân'],Mùi:['Thất sát']},
+    {Sửu:['Tham lang'],Tỵ:['Phá quân'],Dậu:['Thất sát'],Mùi:['Thất sát']}]) {
+    assert.equal(has(board('Sửu',stars),'sat-pha-lang'),undefined);
+  }
+  assert.equal(has(board('Dần',{Mão:['Tử vi','Thiên phủ']}),'tu-phu-giap-menh'),undefined);
+  assert.equal(has(board('Dần',{Sửu:['Tử vi'],Mão:['Thiên phủ'],Dần:['Thất sát']}),'tu-phu-giap-menh'),undefined);
+  const dupe=board('Ngọ',{Ngọ:['Tử vi'],Mùi:['Đà la'],Dậu:['Đà la']});
+  assert.equal(has(dupe,'cuc-huong-ly-minh'),undefined,'không chứng minh vắng sát tinh bằng sao lỗi');
+});
+
+test('Không cộng nhiều lần khi có nhánh giáp ấn ở cả Thân và Thiên Di', () => {
+  const di=board('Mão',{Dậu:['Thiên tướng'],Thân:['Hóa kỵ'],Tuất:['Kình dương']});
+  assert.equal(has(di,'hinh-ky-giap-an').pdfPage,505);
+  di.palaces.find(p=>p.dia_chi==='Dậu').than_cu=true;
+  assert.equal(matchNamPhai(di).items.filter(x=>x.id==='hinh-ky-giap-an').length,1);
+  const phu=board('Hợi',{Dậu:['Thiên tướng'],Thân:['Hóa kỵ'],Tuất:['Kình dương']});
+  assert.equal(has(phu,'hinh-ky-giap-an').pdfPage,501);
+  const phuMau=board('Sửu',{Dần:['Thiên tướng'],Sửu:['Hóa lộc'],Mão:['Thiên lương']});
+  assert.equal(has(phuMau,'tai-am-giap-an'),undefined,'Phụ Mẫu còn phải có Vũ Khúc');
+  add(phuMau,'Dần','Vũ khúc',true);
+  assert.equal(has(phuMau,'tai-am-giap-an').pdfPage,267);
+  const nu=board('Ngọ',{Thìn:['Tử vi','Thiên tướng'],Mão:['Hóa lộc'],Tỵ:['Thiên lương']});
+  assert.equal(has(nu,'tai-am-giap-an'),undefined);
+  nu.birth.gioi_tinh='Nữ';
+  assert.equal(has(nu,'tai-am-giap-an').pdfPage,132);
+  assert.equal(has(nu,'tai-am-giap-an').evidence.length,4);
+});
+
+test('Dị bản chỉ xét khi có căn cứ đúng nhánh, giữ riêng điều kiện của câu phú', () => {
+  const cu=board('Thân',{Thân:['Cự môn','Thái dương'],Tý:['Hữu bật']});
+  assert.match(has(cu,'cu-nhat').note,/thứ cách/);
+  assert.doesNotMatch(renderCach(cu,'phu'),/quan phong tam đại/);
+  const vu=board('Thìn',{Thìn:['Tham lang','Lộc tồn'],Tuất:['Vũ khúc']});
+  assert.equal(has(vu,'tham-vu'),undefined);
+  vu.palaces.find(p=>p.dia_chi==='Tuất').than_cu=true;
+  assert.ok(has(vu,'tham-vu'));
+  const van=board('Mùi',{Mùi:['Văn xương','Văn khúc','Tả phù']},{than:'Sửu',gio:'Mão'});
+  assert.ok(has(van,'van-que-van-hoa'));
+  assert.match(saying(van,'phu-xuong-khuc').extraEvidence,/Thiên di/);
+  const vanDoi=board('Sửu',{Mùi:['Văn xương','Văn khúc','Tả phù']},{than:'Mùi',gio:'Mão'});
+  assert.ok(has(vanDoi,'van-que-van-hoa'));
+  assert.equal(saying(vanDoi,'phu-xuong-khuc'),undefined);
+  const ma=board('Ngọ',{Ngọ:['Kình dương'],Tý:['Thiên đồng','Thái âm']},{can:'Bính'});
+  assert.equal(has(ma,'ma-dau-doi-tien').pdfPage,271);
+  assert.equal(saying(ma,'phu-ma-dau'),undefined);
+  const loc=board('Tý',{Tý:['Tử vi'],Tỵ:['Lộc tồn','Hóa quyền','Hóa khoa']});
+  assert.equal(has(loc,'loc-cu-no-boc').pdfPage,750);
+  add(loc,'Tý','Thiên khôi');
+  assert.equal(has(loc,'loc-cu-no-boc'),undefined);
+});

@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { BOOKS } from '../web/js/document-books.js';
 import { JSDOM } from 'jsdom';
 import { IDBFactory } from 'fake-indexeddb';
 import { createDocumentReader } from '../web/js/document-reader.js';
@@ -50,6 +52,81 @@ test('trình đọc mở PDF có sẵn, chuyển trang, mục lục, zoom và t�
   } finally { env.dom.window.close(); }
 });
 
+test('Nam phái có sẵn: đúng mục lục, trang in và tìm không dấu mà không đọc từng trang PDF', async () => {
+  const calls = [], pages = [], nam = fakePdf(1000);
+  const getPage = nam.getPage;
+  nam.getPage = n => { pages.push(n); return getPage(n); };
+  const env = setup(async () => ({getDocument(opts) {
+    const pdf = opts.url.endsWith('tu-vi-nam-phai.pdf') ? nam : fakePdf();
+    return fakeLib(pdf, calls).getDocument(opts);
+  }}));
+  const {$, reader, window} = env;
+  const displayed = n => $('#doc-canvas-slot canvas')?.getAttribute('aria-label') === `Trang PDF ${n}`;
+  try {
+    // Không cần IndexedDB hoặc tự tải sách lên. Không tải Phi Tinh trước.
+    $('#doc-nam-phai').click(); await waitFor(() => displayed(1));
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].url, 'https://example.test/docs/tu-vi-nam-phai.pdf');
+    assert.equal(calls[0].isEvalSupported, false);
+    assert.equal($('#doc-title').textContent, 'Mệnh Lý Thiên Cơ – Tử Vi Nam Phái');
+    assert.equal($('#doc-nam-phai').getAttribute('aria-current'), 'true');
+    assert.equal($('#doc-total').textContent, '/ 1000');
+    assert.doesNotMatch($('#doc-status').textContent, /trang in/);
+    assert.equal($('#doc-chapter').disabled, false);
+    assert.match($('#doc-chapter option[value="5"]').textContent, /Mục lục · PDF 5/);
+    assert.match($('#doc-chapter option[value="102"]').textContent, /Tử Vi · tr. 92/);
+    $('#doc-chapter').value = '102'; $('#doc-chapter').dispatchEvent(new window.Event('change'));
+    await waitFor(() => displayed(102));
+    assert.match($('#doc-status').textContent, /trang in khoảng 92/);
+    $('#doc-zoom-in').click(); await waitFor(() => $('#doc-zoom').textContent === '125%');
+    const beforeSearch = pages.length;
+    $('#doc-search').value = 'thien co thien luong dong thin tuat'; await reader.search();
+    assert.equal(pages.length, beforeSearch);
+    assert.equal($('#doc-results').textContent, 'Trang 155');
+    $('#doc-results button').click(); await waitFor(() => displayed(155));
+    assert.match($('#doc-status').textContent, /trang in khoảng 145/);
+    await reader.ensureOpen();
+    assert.ok(displayed(155), 'quay lại tab không đổi sách hoặc trang');
+    await reader.showPage(1000);
+    assert.ok($('#doc-next').disabled); assert.doesNotMatch($('#doc-status').textContent, /trang in/);
+    await reader.ensureOpen('11'); // Dẫn trang Phi Tinh khi đang đọc Nam phái.
+    assert.equal(calls.length, 2);
+    assert.ok(displayed(11));
+    assert.match($('#doc-status').textContent, /11\/162 · trang in khoảng 9/);
+    assert.equal($('#doc-chapter option[value="102"]'), null);
+    assert.match($('#doc-chapter option[value="15"]').textContent, /Kỵ chuyển Kỵ/);
+    assert.equal($('#doc-results').textContent, ''); assert.equal($('#doc-search').value, '');
+    assert.equal($('#doc-zoom').textContent, '100%');
+  } finally { env.dom.window.close(); }
+});
+
+test('đổi sách khi đang nạp: chỉ vẽ trang Nam phái được chọn cuối, bỏ yêu cầu và kết quả tìm cũ', async () => {
+  const requests = [];
+  const env = setup(async () => ({getDocument(opts) {
+    const request = {url:opts.url, async destroy() { this.destroyed = true; }};
+    request.promise = new Promise(resolve => { request.finish = resolve; });
+    requests.push(request); return request;
+  }}));
+  const {$, reader} = env;
+  try {
+    const first = reader.ensureOpen(); await waitFor(() => requests.length === 1);
+    const second = reader.ensureOpen('113', 'nam-phai'); await waitFor(() => requests.length === 2);
+    assert.equal(requests[0].destroyed, true);
+    assert.match(requests[1].url, /tu-vi-nam-phai\.pdf$/);
+    await reader.openNamPhai(929); assert.equal(requests.length, 2);
+    requests[1].finish(fakePdf(1000)); await second;
+    requests[0].finish(fakePdf()); await first;
+    assert.match($('#doc-status').textContent, /929\/1000 · trang in khoảng 919/);
+    assert.equal($('#doc-canvas-slot canvas').getAttribute('aria-label'), 'Trang PDF 929');
+    $('#doc-search').value = 'sat pha lang';
+    const staleSearch = reader.search();
+    const next = reader.openDefault(151); await waitFor(() => requests.length === 3);
+    requests[2].finish(fakePdf()); await next; await staleSearch;
+    assert.equal($('#doc-results').textContent, '');
+    assert.match($('#doc-status').textContent, /151\/162 · trang in khoảng 149/);
+  } finally { env.dom.window.close(); }
+});
+
 test('đổi file khác không chạy nội dung nhúng, giới hạn dung lượng và quay lại giáo trình', async () => {
   const calls=[], env=setup(async()=>fakeLib(fakePdf(3),calls));
   const {reader,$} = env;
@@ -91,6 +168,30 @@ test('PDF người dùng cung cấp mở được và trang đồ hình chứa h
 });
 
 
+test('PDF Nam phái đúng bản đã lập chỉ mục, mở được bìa, năm chương và trang tham chiếu', async () => {
+  const lib = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  const {default: source} = await import('../web/js/nam-phai-source-data.js');
+  const book = BOOKS['nam-phai'];
+  const data = new Uint8Array(await readFile(new URL(`../web/docs/${book.file}`, import.meta.url)));
+  assert.equal(createHash('sha256').update(data).digest('hex'), source.sha256);
+  const pdf = await lib.getDocument({data, isEvalSupported:false, disableFontFace:true, verbosity:0}).promise;
+  try {
+    assert.equal(pdf.numPages, 1000); assert.equal(pdf.numPages, source.pdfPages);
+    const cover = await (await pdf.getPage(1)).getOperatorList();
+    assert.ok(cover.fnArray.includes(lib.OPS.paintImageXObject));
+    const toc = book.chapters.flatMap(([, entries]) => entries.map(([n]) => n));
+    assert.ok(toc.every((n,i) => n > (toc[i-1] || 0) && n <= pdf.numPages));
+    for (const [n, heading] of [[11,'LÁ SỐ TỬ VI'], [38,'MƯỜI HAI CUNG'], [87,'DIỆU TINH'],
+      [102,'SAO TỬ VI'], [762,'HÓA KỊ'], [855,'LƯU NIÊN ĐẨU QUÂN'], [872,'CÁC BƯỚC SUY LUẬN'],
+      [997,'xác định giờ sinh']]) {
+      assert.ok(toc.includes(n), `Thiếu mục trang ${n}`);
+      const contents = await (await pdf.getPage(n)).getTextContent();
+      const text = contents.items.map(x => (x.str || '') + (x.hasEOL ? ' ' : '')).join('').replace(/\s+/g,' ').trim();
+      assert.ok(text.startsWith(`${n-10} `) && text.includes(heading), `Sai trang ${n}: ${heading}`);
+    }
+  } finally { await pdf.destroy(); }
+});
+
 test('thêm qua giao diện và mở tài liệu đã lưu trong trình đọc', async () => {
   const calls=[], idb=new IDBFactory(), env=setup(async()=>fakeLib(fakePdf(3),calls),idb);
   try {
@@ -103,6 +204,12 @@ test('thêm qua giao diện và mở tài liệu đã lưu trong trình đọc',
     env.$('#doc-library-list button').click();
     await waitFor(()=>env.$('#doc-title').textContent==='moi.pdf' && env.$('#doc-canvas-slot canvas'));
     assert.deepEqual([...calls[1].data],[...bytes]);
+    assert.equal(env.$('#doc-chapter').disabled,true);
+    env.$('#doc-nam-phai').click();
+    await waitFor(()=>env.$('#doc-title').textContent.includes('Nam Phái') && env.$('#doc-canvas-slot canvas'));
+    assert.equal(env.$('#doc-chapter').disabled,false);
+    assert.doesNotMatch(env.$('#doc-library-status').textContent,/moi\.pdf/);
+    assert.equal(env.$('#doc-library-list strong').textContent,'moi.pdf');
     env.$('#doc-default').click();
     await waitFor(()=>env.$('#doc-title').textContent.includes('Giáo trình'));
   } finally { env.dom.window.close(); }

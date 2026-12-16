@@ -57,10 +57,17 @@ export function createDocumentStore(indexedDB) {
 export function createDocumentLibrary({root, store, reader, confirmDelete}) {
   const el = id => root.querySelector(`#${id}`);
   const doc = root.ownerDocument || root;
-  let selection = 0, refreshGeneration = 0, busy = false;
-  const message = text => { el('doc-library-status').textContent = text; };
+  let selection = 0, refreshGeneration = 0, busy = false, selectionMessage = false;
+  const message = (text, forSelection = false) => {
+    selectionMessage = forSelection;
+    el('doc-library-status').textContent = text;
+  };
   const fileInput = el('doc-file');
-  const cancelPending = () => { ++selection; };
+  const cancelPending = () => {
+    ++selection;
+    // Khi chuyển sang sách có sẵn, bỏ tên file vừa chọn nhưng giữ thông báo lưu trữ.
+    if (selectionMessage) message('');
+  };
   async function refresh() {
     const gen = ++refreshGeneration;
     try {
@@ -81,14 +88,14 @@ export function createDocumentLibrary({root, store, reader, confirmDelete}) {
         const open = doc.createElement('button'); open.type = 'button'; open.className = 'btn small-btn';
         open.textContent = 'Mở'; open.setAttribute('aria-label', `Mở ${record.name}`);
         open.addEventListener('click', async () => {
-          const gen = ++selection; message(`Đang mở ${record.name}…`);
+          const gen = ++selection; message(`Đang mở ${record.name}…`, true);
           try {
             const saved = await store.get(record.id);
             if (gen !== selection) return;
             if (!saved) throw new Error('Tài liệu không còn trong danh sách');
             await reader.openFile({name:saved.name, type:'application/pdf', size:saved.size,
               arrayBuffer:async () => saved.data.slice(0)});
-            if (gen === selection) message(`Đã chọn: ${saved.name}`);
+            if (gen === selection) message(`Đã chọn: ${saved.name}`, true);
           } catch (error) { if (gen === selection) message(`Không mở được tài liệu: ${error.message || error}`); }
         });
         const remove = doc.createElement('button'); remove.type = 'button'; remove.className = 'btn small-btn';

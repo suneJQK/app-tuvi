@@ -10,6 +10,7 @@ import { JSDOM } from "jsdom";
 import { createEngine } from "../web/js/engine.js";
 import * as R from "../web/js/render.js";
 import { matchNamPhai } from "../web/js/nam-phai.js";
+import { NAM_PHAI_RULES } from "../web/js/nam-phai-catalog.js";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const engineDir = join(root, "engine");
@@ -192,6 +193,93 @@ test("Cách cục Nam phái đối chiếu được dữ liệu lá số thật 
   assert.match(R.renderCach(r), /Mệnh Lý Thiên Cơ/);
 });
 
+test("Nam phái: Sát Phá Lang nằm đúng tam hợp và không lấy nhầm cung Di", () => {
+  const r = engine.tinhLaSo({ ...BIRTH, ...VIEW });
+  const { items } = matchNamPhai(r);
+  const sat = items.find(x => x.id === "sat-pha-lang");
+  // Tả ở Tài, Hữu ở Quan. Bộ cũ cho phép chỉ hội chiếu trường hợp Sửu,
+  // không được dùng kết quả đó để kết luận hai sao đồng cung theo PDF 641.
+  assert.ok(!items.some(x => x.id === "ta-huu-dong-cung"));
+  assert.deepEqual(sat.evidence, ["Thất sát · Tài bạch (Dậu)", "Phá quân · Mệnh (Sửu)", "Tham lang · Quan lộc (Tỵ)"]);
+  assert.match(R.renderCach(r), /Sát Phá Lang/);
+});
+
+test("Nam phái: mỗi quy tắc tự xét có ít nhất một lá số thật, không có sao hay vị trí tự tạo", () => {
+  // Bộ dữ liệu tái lập nhỏ: chỉ đầu vào dương lịch, giờ chi, giới tính và một ID
+  // đặc trưng. Tính lại toàn bộ bàn số bằng Pyodide, không lưu sẵn kết quả.
+  const samples = [
+    ['1964-02-22', 'Mùi', 'Nữ', 'liem-trinh-lo-thuong'],
+    ['1964-02-27', 'Thìn', 'Nam', 'nhat-nguyet-tang-huy'],
+    ['1964-04-10', 'Mùi', 'Nam', 'tai-da-co-quan'],
+    ['1964-07-12', 'Dậu', 'Nữ', 'nhat-nguyet-chieu-bich'],
+    ['1964-07-17', 'Ngọ', 'Nam', 'duong-da-giap-ky'],
+    ['1964-08-09', 'Tuất', 'Nam', 'thien-phu-trieu-vien'],
+    ['1964-08-19', 'Thìn', 'Nam', 'co-luong'],
+    ['1965-02-23', 'Thân', 'Nữ', 'anh-tinh-nhap-mieu'],
+    ['1965-02-27', 'Tý', 'Nữ', 'phong-luu-thai-truong'],
+    ['1965-05-01', 'Dần', 'Nam', 'van-ly-vo-van'],
+    ['1965-09-23', 'Thân', 'Nam', 'nhat-nguyet-binh-minh'],
+    ['1965-10-26', 'Hợi', 'Nam', 'bat-trach-mon'],
+    ['1965-11-11', 'Thân', 'Nam', 'cu-co-dong-lam'],
+    ['1966-02-24', 'Dậu', 'Nam', 'ma-dau-doi-tien'],
+    ['1966-11-28', 'Tỵ', 'Nữ', 'duong-da-diep-tinh'],
+    ['1966-11-29', 'Ngọ', 'Nam', 'luong-trung-hoa-cai'],
+    ['1967-11-28', 'Sửu', 'Nữ', 'nguyet-chieu-han-dam'],
+    ['1968-06-24', 'Dậu', 'Nữ', 'cu-co-dau'],
+    ['1968-06-30', 'Mùi', 'Nam', 'loc-cu-no-boc'],
+    ['1969-02-09', 'Ngọ', 'Nam', 'nhat-nguyet-dong-lam'],
+    ['1969-10-18', 'Hợi', 'Nữ', 'phiem-thuy-dao-hoa'],
+    ['1970-05-12', 'Dậu', 'Nữ', 'duong-da-giap-khong'],
+    ['1970-10-06', 'Mão', 'Nữ', 'minh-chau'],
+    ['1971-03-29', 'Dần', 'Nam', 'quan-than-khanh-hoi'],
+    ['1971-05-12', 'Tỵ', 'Nam', 'thach-trung'],
+    ['1972-02-27', 'Tý', 'Nữ', 'khoa-minh-loc-am'],
+    ['1972-10-26', 'Hợi', 'Nữ', 'nguyet-lang-thien-mon'],
+    ['1973-10-04', 'Dậu', 'Nữ', 'minh-loc-am-loc'],
+    ['1974-10-15', 'Thìn', 'Nam', 'cuc-huong-ly-minh'],
+    ['1975-01-11', 'Thìn', 'Nam', 'cu-nhat'],
+    ['1975-05-15', 'Thìn', 'Nữ', 'phu-bat-cung-chu'],
+    ['1975-11-02', 'Mùi', 'Nam', 'duong-luong-xuong-loc'],
+    ['1979-01-08', 'Sửu', 'Nam', 'quan-tu-tai-da'],
+    ['1987-01-22', 'Hợi', 'Nữ', 'hao-cu-loc-vi'],
+    ['1987-11-12', 'Dậu', 'Nữ', 'van-luong-chan-ky'],
+    ['1991-01-07', 'Thìn', 'Nam', 'khoa-quyen-loc-giap'],
+    ['1991-08-01', 'Dần', 'Nam', 'hinh-ky-giap-an'],
+    ['1995-01-28', 'Dậu', 'Nam', 'thien-luong-cung-nguyet'],
+    ['1995-08-21', 'Dần', 'Nữ', 'nhat-ngo'],
+    ['1997-04-13', 'Dần', 'Nữ', 'quan-than-sang-hoi'],
+    ['2000-04-11', 'Thân', 'Nữ', 'quyen-tinh-trieu-vien'],
+    ['2001-12-13', 'Dần', 'Nữ', 'nguyet-sinh-thuong-hai'],
+    ['2006-02-05', 'Ngọ', 'Nữ', 'cu-nhat-cung-chieu'],
+    ['2007-07-24', 'Dậu', 'Nữ', 'bach-ho-tang-mon'],
+    ['2010-11-19', 'Thân', 'Nam', 'cuc-cu-mao-dau'],
+    ['2011-10-11', 'Thìn', 'Nữ', 'phuc-tho'],
+    ['2013-12-28', 'Sửu', 'Nam', 'tai-loc-giap-ma'],
+    ['2015-08-10', 'Mùi', 'Nữ', 'sat-nguong'],
+    ['2016-04-13', 'Tuất', 'Nữ', 'hinh-tu-giap-an'],
+    ['2023-11-01', 'Ngọ', 'Nữ', 'nhat-nguyet-tuong-chieu'],
+  ];
+  const seen = new Set();
+  for (const [date, gio_sinh, gioi_tinh, example] of samples) {
+    const [nam, thang, ngay] = date.split("-").map(Number);
+    const r = engine.tinhLaSo({ ...BIRTH, ...VIEW, ngay, thang, nam, gio_sinh, gioi_tinh });
+    const { items, sayings, error } = matchNamPhai(r);
+    assert.equal(error, "");
+    assert.ok(items.some(it => it.id === example), `${date} ${gio_sinh}: thiếu ${example}`);
+    assert.equal(new Set(items.map(it => it.id)).size, items.length, "không đếm lặp một cách");
+    const stars = new Set(r.palaces.flatMap(p => [...p.chinh_tinh, ...p.phu_tinh]
+      .map(s => `${s.ten} · ${p.cung} (${p.dia_chi})`)));
+    for (const it of [...items, ...sayings]) {
+      for (const line of [...it.evidence, ...(it.breaking?.evidence || [])]) {
+        assert.ok(stars.has(line), `${date}: ${it.id} – ${line}`);
+      }
+    }
+    for (const it of items) seen.add(it.id);
+  }
+  const auto = [...NAM_PHAI_RULES.values()].filter(r => !r.limitation);
+  assert.deepEqual(seen, new Set(auto.map(r => r.id)), "cần kiểm tra lại khả năng an sao nếu quy tắc không còn khớp");
+});
+
 test("tài liệu an sao: mọi sao trên lá số đều có cách an kèm ví dụ và vị trí", () => {
   const r = engine.tinhLaSo({ ...BIRTH, ...VIEW });
   assert.ok(r.an_sao.length >= 100);
@@ -257,22 +345,57 @@ test("sao trên bàn: chính tinh riêng, sao tốt bên trái, hung tinh bên p
   assert.ok(cung.includes("Chính tinh:") && cung.includes("Sao tốt (") && cung.includes("Hung tinh ("));
   assert.ok(R.renderBoard(r, "Mệnh").includes("center-palace"));
   const strip = R.renderHanStrip(r);
-  assert.ok(strip.includes("ĐV") && strip.includes("Lưu nguyệt") && strip.includes("LT"));
+  assert.ok(strip.includes("ĐV") && strip.includes("L.tháng") && strip.includes("L.giờ"));
 });
 
-test("nhãn hạn viết đầy đủ trên cung và dải hạn, giữ nguyên LNĐV", () => {
+test("mỗi ô cung có đủ 5 khu vực cố định, đúng thứ tự, kể cả khi trống", () => {
+  const r = engine.tinhLaSo({ ...BIRTH, ...VIEW });
+  const dom = new JSDOM(`<div id="board">${R.renderBoard(r, null)}</div>`);
+  const doc = dom.window.document;
+  const cells = [...doc.querySelectorAll("#board .cell")];
+  assert.equal(cells.length, 12);
+  const exact = [[".cell-top", 1], [".cell-tags", 1], [".cell-stars", 1], [".cell-luu", 1], [".cell-foot2", 1]];
+  for (const cell of cells) {
+    const zones = [...cell.children].map((el) => `.${el.classList[0]}`);
+    assert.deepEqual(zones, exact.map(([cls]) => cls), `${cell.dataset.cung}: đủ và đúng thứ tự khu vực`);
+    for (const [cls, n] of exact) assert.equal(cell.querySelectorAll(cls).length, n, `${cell.dataset.cung} ${cls}`);
+    // Chân ô luôn là 3 mục cố định: Đại vận · Tràng sinh · Tiểu vận.
+    const foot = [...cell.querySelectorAll(".cell-foot2 > span")];
+    assert.equal(foot.length, 3);
+    assert.match(foot[0].textContent, /^ĐV /, `${cell.dataset.cung}: chân ô trái là đại vận`);
+    assert.equal(foot[1].getAttribute("title"), "Tràng sinh");
+    assert.equal(foot[2].getAttribute("title"), "Tiểu vận");
+  }
+  // Dòng nhãn và dòng lưu luôn được render, kể cả cung không có Tuần/Triệt hay hạn.
+  const plain = cells.find((c) => !c.querySelector(".cell-tags").textContent.trim());
+  assert.ok(plain, "phải có cung không nhãn để kiểm tra giữ chỗ");
+  assert.ok(plain.querySelector(".cell-luu"));
+  dom.window.close();
+});
+
+test("nhãn hạn trên cung và dải hạn dùng dạng ngắn L./T.vận, tên đầy đủ nằm ở tooltip", () => {
   const r = engine.tinhLaSo({ ...BIRTH_1996, nam_xem: 2026, thang_xem: 2, ngay_xem: 17, gio_xem: 5 });
   const tags = R.hanTags(r);
   const dom = new JSDOM(`<div id="board">${R.renderBoard(r, null)}</div><div id="strip">${R.renderHanStrip(r)}</div>`);
   const doc = dom.window.document;
-  for (const [key, text] of [["tieu_van", "Tiểu vận"], ["luu_nien_nam", "Lưu niên"], ["luu_nguyet", "Lưu nguyệt"], ["luu_nhat", "Lưu nhật"], ["luu_nien_dai_van", "LNĐV"]]) {
+  const cases = [
+    ["tieu_van", "T.vận", "Tiểu vận"],
+    ["luu_nien_nam", "L.năm", "Lưu niên (Chi năm)"],
+    ["luu_nguyet", "L.tháng", "Lưu nguyệt (tháng âm)"],
+    ["luu_nhat", "L.ngày", "Lưu nhật (ngày xem)"],
+    ["luu_nien_dai_van", "LNĐV", "Lưu niên Đại vận"],
+    ["luu_thoi", "L.giờ", "Lưu thời (giờ xem)"],
+  ];
+  for (const [key, short, full] of cases) {
     const cell = [...doc.querySelectorAll("#board .cell")].find((p) => p.dataset.cung === tags[key]);
     assert.ok(cell, `không tìm thấy cung ${key}`);
-    assert.ok([...cell.querySelectorAll(".f-dv span")].some((span) => span.textContent === text), `${key}: ${text}`);
-    assert.ok([...doc.querySelectorAll("#strip .han-chip b")].some((b) => b.textContent === text));
+    const tag = [...cell.querySelectorAll(".cell-tags .han-tag")].find((el) => el.textContent === short);
+    assert.ok(tag, `${key}: thiếu nhãn ${short}`);
+    assert.equal(tag.getAttribute("title"), full, `${key}: tooltip phải là tên đầy đủ`);
+    assert.ok([...doc.querySelectorAll("#strip .han-chip b")].some((b) => b.textContent === short), `dải hạn: ${short}`);
   }
-  for (const old of ["TV", "LN", "LNg", "LNh"]) {
-    assert.ok(![...doc.querySelectorAll("#board .f-dv span, #strip .han-chip b")].some((el) => el.textContent === old));
+  for (const old of ["TV", "LN", "LNg", "LNh", "LT", "Tiểu vận", "Lưu niên", "Lưu nguyệt", "Lưu nhật"]) {
+    assert.ok(![...doc.querySelectorAll("#board .cell-tags .han-tag, #strip .han-chip b")].some((el) => el.textContent === old), `không còn nhãn dài ${old}`);
   }
   dom.window.close();
 });
@@ -293,7 +416,7 @@ test("trên từng cung hiển thị tháng âm (Lưu nguyệt), ngày âm (Lưu
   assert.ok(html.includes("c-name") && html.includes("c-canchi"));
 });
 
-test("đủ LT TÝ đến LT HỢI ở đúng 12 cung, kể cả khi không chọn giờ", () => {
+test("đủ G TÝ đến G HỢI (lưu thời) ở đúng 12 cung, kể cả khi không chọn giờ", () => {
   for (const gio of [null, 5]) {
     const r = engine.tinhLaSo({ ...BIRTH_1996, nam_xem: 2026, thang_xem: 2, ngay_xem: 4, gio_xem: gio });
     const hours = r.han.luu_thoi.bang;
@@ -302,11 +425,11 @@ test("đủ LT TÝ đến LT HỢI ở đúng 12 cung, kể cả khi không ch�
     const doc = dom.window.document;
     const markers = [...doc.querySelectorAll("#board .cell .luu-thoi")];
     assert.equal(markers.length, 12);
-    assert.equal(doc.querySelector('[data-cung="Mệnh"] .luu-thoi').textContent.trim(), "LT TÝ");
+    assert.equal(doc.querySelector('[data-cung="Mệnh"] .luu-thoi').textContent.trim(), "G TÝ");
     for (const [i, item] of hours.entries()) {
       const cell = [...doc.querySelectorAll("#board .cell")].find((p) => p.dataset.cung === item.cung_ten);
       const label = cell.querySelector(".luu-thoi");
-      assert.equal(label.textContent.trim(), `LT ${R.CHI[i].toLocaleUpperCase("vi-VN")}`);
+      assert.equal(label.textContent.trim(), `G ${R.CHI[i].toLocaleUpperCase("vi-VN")}`);
       assert.equal(!!label.querySelector("b.cur"), gio === i + 1);
       const first = r.palaces.find((p) => p.cung === hours[0].cung_ten);
       const current = r.palaces.find((p) => p.cung === item.cung_ten);
