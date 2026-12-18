@@ -1,6 +1,7 @@
 package com.tuvi.screentranslator
 
 import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -317,13 +318,34 @@ class MainActivity : AppCompatActivity() {
         MaterialAlertDialogBuilder(this)
             .setTitle("Giọng đọc · ${Languages.displayName(lang)}")
             .setSingleChoiceItems(labels, current) { dialog, which ->
-                prefs.setVoiceFor(lang, if (which == 0) null else voices[which - 1].name)
+                val voice = if (which == 0) null else voices[which - 1]
+                if (voice != null && !SpeechController.isInstalled(voice)) {
+                    Toast.makeText(
+                        this,
+                        "Giọng này chưa được tải về. Hãy tải trong Cài đặt rồi quay lại.",
+                        Toast.LENGTH_LONG,
+                    ).show()
+                    openTtsSettings()
+                    dialog.dismiss()
+                    return@setSingleChoiceItems
+                }
+                prefs.setVoiceFor(lang, voice?.name)
                 renderVoice()
                 playSample()
                 dialog.dismiss()
             }
+            .setNeutralButton("Cài thêm giọng") { _, _ -> openTtsSettings() }
             .setNegativeButton("Đóng", null)
             .show()
+    }
+
+    /** Mở màn hình cài đặt “Chuyển văn bản thành giọng nói” của máy để tải thêm giọng. */
+    private fun openTtsSettings() {
+        try {
+            startActivity(Intent("com.android.settings.TTS_SETTINGS"))
+        } catch (_: ActivityNotFoundException) {
+            startActivity(Intent(Settings.ACTION_SETTINGS))
+        }
     }
 
     private fun playSample() {

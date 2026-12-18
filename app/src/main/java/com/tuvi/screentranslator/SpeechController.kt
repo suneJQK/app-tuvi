@@ -62,7 +62,9 @@ class SpeechController(context: Context, private val onReady: (() -> Unit)? = nu
             )
             return
         }
-        val voice = voiceName?.let { n -> voicesFor(langCode).firstOrNull { it.name == n } }
+        val voice = voiceName?.let { n ->
+            voicesFor(langCode).firstOrNull { it.name == n && isInstalled(it) }
+        }
         (voice ?: engine.defaultVoice)?.let { engine.setVoice(it) }
         engine.setSpeechRate(rate)
         engine.setPitch(pitch)
@@ -115,7 +117,12 @@ class SpeechController(context: Context, private val onReady: (() -> Unit)? = nu
             voice.locale.displayCountry.takeIf { it.isNotBlank() }?.let { parts += it }
             if (voice.quality >= Voice.QUALITY_HIGH) parts += "chất lượng cao"
             if (voice.isNetworkConnectionRequired) parts += "cần Internet"
+            if (!isInstalled(voice)) parts += "chưa tải về"
             return parts.joinToString(" · ")
         }
+
+        /** Giọng có thể dùng ngay; giọng “chưa tải về” phải tải trong Cài đặt TTS của máy. */
+        fun isInstalled(voice: Voice): Boolean =
+            voice.features?.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED) != true
     }
 }
