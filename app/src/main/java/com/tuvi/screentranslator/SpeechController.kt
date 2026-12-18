@@ -71,6 +71,8 @@ class SpeechController(context: Context, private val onReady: (() -> Unit)? = nu
         engine.speak(chunk, TextToSpeech.QUEUE_FLUSH, null, "u${System.nanoTime()}")
     }
 
+    val isSpeaking: Boolean get() = tts?.isSpeaking == true
+
     fun stop() {
         pending = null
         tts?.stop()

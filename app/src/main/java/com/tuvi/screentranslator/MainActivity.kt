@@ -205,6 +205,7 @@ class MainActivity : AppCompatActivity() {
         renderMode()
         binding.modeOverlay.setOnClickListener { prefs.mode = TranslateMode.OVERLAY; renderMode() }
         binding.modeSubtitle.setOnClickListener { prefs.mode = TranslateMode.SUBTITLE; renderMode() }
+        binding.modeRead.setOnClickListener { prefs.mode = TranslateMode.READ; renderMode() }
 
         val seconds = (prefs.intervalMs / 500L * 0.5f).coerceIn(0.5f, 5f)
         binding.sliderInterval.value = seconds
@@ -226,16 +227,17 @@ class MainActivity : AppCompatActivity() {
     // ------------------------------------------------------------------ Đọc to
 
     private fun setupSpeechOptions() {
-        binding.switchSpeak.isChecked = prefs.speakEnabled
-        binding.switchSpeak.setOnCheckedChangeListener { _, checked -> prefs.speakEnabled = checked }
-        binding.rowSpeak.setOnClickListener { binding.switchSpeak.toggle() }
+        binding.switchSpeak.setOnCheckedChangeListener { _, checked ->
+            if (prefs.mode != TranslateMode.READ) prefs.speakEnabled = checked
+        }
+        binding.rowSpeak.setOnClickListener { if (binding.switchSpeak.isEnabled) binding.switchSpeak.toggle() }
 
-        binding.speakToggle.check(if (prefs.speakTranslated) R.id.btnSpeakTranslated else R.id.btnSpeakOriginal)
         binding.speakToggle.addOnButtonCheckedListener { _, id, checked ->
-            if (!checked) return@addOnButtonCheckedListener
+            if (!checked || prefs.mode == TranslateMode.READ) return@addOnButtonCheckedListener
             prefs.speakTranslated = id == R.id.btnSpeakTranslated
             renderVoice()
         }
+        renderSpeechEnabled()
         binding.rowVoice.setOnClickListener { pickVoice() }
 
         binding.sliderRate.value = prefs.speechRatePct.toFloat()
@@ -255,9 +257,25 @@ class MainActivity : AppCompatActivity() {
         renderVoice()
     }
 
+    /**
+     * Chế độ Chỉ đọc luôn đọc bản gốc và tự đọc, nên khoá công tắc / lựa chọn Bản dịch–Bản gốc.
+     * Các mục này chỉ hiển thị trạng thái, không ghi đè cài đặt đã lưu.
+     */
+    private fun renderSpeechEnabled() {
+        val readOnly = prefs.mode == TranslateMode.READ
+        binding.switchSpeak.isChecked = readOnly || prefs.speakEnabled
+        binding.switchSpeak.isEnabled = !readOnly
+        binding.rowSpeak.alpha = if (readOnly) 0.5f else 1f
+        binding.txtSpeakSub.text = if (readOnly) "Chế độ Chỉ đọc luôn đọc to bản gốc" else "Đọc to sau mỗi lần quét"
+        binding.speakToggle.isEnabled = !readOnly
+        binding.speakToggle.alpha = if (readOnly) 0.5f else 1f
+        val checkedId = if (readOnly || !prefs.speakTranslated) R.id.btnSpeakOriginal else R.id.btnSpeakTranslated
+        if (binding.speakToggle.checkedButtonId != checkedId) binding.speakToggle.check(checkedId)
+    }
+
     /** Ngôn ngữ dùng để đọc: bản dịch → ngôn ngữ đích; bản gốc → ngôn ngữ nguồn (null nếu Tự động). */
     private fun speechLanguage(): String? =
-        if (prefs.speakTranslated) prefs.targetCode else prefs.sourceCode
+        if (prefs.mode != TranslateMode.READ && prefs.speakTranslated) prefs.targetCode else prefs.sourceCode
 
     private fun renderVoice() {
         val lang = speechLanguage()
@@ -370,10 +388,15 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun renderMode() {
-        val subtitle = prefs.mode == TranslateMode.SUBTITLE
-        binding.modeOverlay.isChecked = !subtitle
-        binding.modeSubtitle.isChecked = subtitle
-        binding.subtitleOptions.visibility = if (subtitle) View.VISIBLE else View.GONE
+        val mode = prefs.mode
+        binding.modeOverlay.isChecked = mode == TranslateMode.OVERLAY
+        binding.modeSubtitle.isChecked = mode == TranslateMode.SUBTITLE
+        binding.modeRead.isChecked = mode == TranslateMode.READ
+        binding.subtitleOptions.visibility = if (mode == TranslateMode.SUBTITLE) View.VISIBLE else View.GONE
+        if (::speech.isInitialized) {
+            renderSpeechEnabled()
+            renderVoice()
+        }
     }
 
     private fun setupGuide() {

@@ -9,6 +9,9 @@ enum class TranslateMode {
 
     /** Liên tục đọc màn hình và hiện bản dịch trong khung phụ đề nổi. */
     SUBTITLE,
+
+    /** Chạm bong bóng → quét chữ trên màn hình và đọc bản gốc to lên, không dịch. */
+    READ,
 }
 
 class Prefs(context: Context) {

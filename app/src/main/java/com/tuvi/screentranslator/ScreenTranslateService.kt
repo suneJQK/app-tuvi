@@ -167,7 +167,7 @@ class ScreenTranslateService : Service(), OverlayController.Listener {
     private fun applyMode() {
         val ov = overlays ?: return
         when (prefs.mode) {
-            TranslateMode.OVERLAY -> {
+            TranslateMode.OVERLAY, TranslateMode.READ -> {
                 loopJob?.cancel()
                 loopJob = null
                 ov.hideSubtitlePanel()
@@ -273,6 +273,59 @@ class ScreenTranslateService : Service(), OverlayController.Listener {
         }
     }
 
+    // ------------------------------------------------------------------- Chế độ Chỉ đọc
+
+    /** Quét chữ trên màn hình rồi đọc bản gốc (không dịch, không cần Internet). */
+    private fun runReadPass() {
+        val ov = overlays ?: return
+        val sp = speech ?: return
+        if (busy) return
+        busy = true
+        scope.launch {
+            try {
+                ov.hideTranslations()
+                ov.setBubbleVisible(false)
+                delay(300)
+                val frame = try {
+                    capturer?.capture(ov.ownWindowRects())
+                } finally {
+                    ov.setBubbleVisible(true)
+                    ov.setBusy(true)
+                }
+                if (frame == null) {
+                    toast("Chưa nhận được hình ảnh màn hình, thử lại sau giây lát")
+                    return@launch
+                }
+                val src = Languages.source(prefs.sourceCode)
+                val eng = engine ?: return@launch
+                val spoken = try {
+                    val (text, script) = eng.recognizeFor(frame.bitmap, src, forceDetect = true)
+                    SegmentBuilder.build(text, script, 1f / frame.scale, eng.ignoreTopPx)
+                        .sortedWith(compareBy({ it.rect.top }, { it.rect.left }))
+                        .joinToString("\n") { it.text }
+                } finally {
+                    frame.bitmap.recycle()
+                }
+                Log.i(TAG, "read pass: ${spoken.length} chars")
+                if (spoken.isBlank()) {
+                    toast("Không tìm thấy chữ để đọc trên màn hình")
+                    return@launch
+                }
+                val lang = src.code ?: eng.detect(spoken) ?: "en"
+                sp.speak(
+                    spoken, lang, prefs.voiceFor(lang),
+                    prefs.speechRatePct / 100f, prefs.speechPitchPct / 100f,
+                ) { toast(it) }
+            } catch (t: Throwable) {
+                Log.e(TAG, "read pass failed", t)
+                toast("Lỗi đọc: ${t.message}")
+            } finally {
+                ov.setBusy(false)
+                busy = false
+            }
+        }
+    }
+
     // ------------------------------------------------------------------- Đọc to
 
     /**
@@ -300,11 +353,16 @@ class ScreenTranslateService : Service(), OverlayController.Listener {
 
     override fun onBubbleTap() {
         Log.i(TAG, "bubble tap, mode=${prefs.mode}, busy=$busy")
-        speech?.stop() // chạm mới → ngừng đọc kết quả cũ
+        val sp = speech
+        if (sp?.isSpeaking == true) {
+            sp.stop() // đang đọc → chạm để dừng, chưa quét lại
+            return
+        }
         val ov = overlays ?: return
         when (prefs.mode) {
             TranslateMode.OVERLAY -> if (ov.isOverlayShown) ov.hideTranslations() else runOverlayPass()
             TranslateMode.SUBTITLE -> onRefresh()
+            TranslateMode.READ -> runReadPass()
         }
     }
 
