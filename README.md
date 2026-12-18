@@ -19,6 +19,7 @@ mạng xã hội, ứng dụng nước ngoài…) bằng chức năng **ghi màn
 | 🈶 Tự nhận diện hệ chữ | Chế độ "Tự động nhận diện" dò song song chữ Latin / Trung / Nhật / Hàn và chọn bộ OCR phù hợp |
 | 🌍 59 ngôn ngữ đích | Hộp chọn ngôn ngữ có tìm kiếm (gõ không dấu, tên tiếng Anh hoặc mã), nhóm "Phổ biến" |
 | 🎨 Tuỳ chỉnh hiển thị | Cỡ chữ 80–150%, độ đậm nền 40–100%, nền tối / sáng – có khung xem trước trực tiếp |
+| 🔊 Đọc to kết quả | Quét xong tự đọc bản dịch hoặc bản gốc bằng bộ TTS của máy; chọn giọng đọc theo ngôn ngữ, chỉnh tốc độ và cao độ, có nút nghe thử |
 | 🔄 Xoay màn hình | Tự đổi kích thước vùng chụp khi xoay ngang/dọc |
 
 Ngôn ngữ đích mặc định: **Tiếng Việt**.

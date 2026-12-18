@@ -76,6 +76,7 @@ class ScreenTranslateService : Service(), OverlayController.Listener {
     private var capturer: ScreenCapturer? = null
     private var overlays: OverlayController? = null
     private var engine: TranslatorEngine? = null
+    private var speech: SpeechController? = null
 
     private var loopJob: Job? = null
     private var busy = false
@@ -90,6 +91,7 @@ class ScreenTranslateService : Service(), OverlayController.Listener {
     }
 
     private val prefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key != null && key.startsWith("speech_")) return@OnSharedPreferenceChangeListener
         if (key == Prefs.KEY_TEXT_SCALE || key == Prefs.KEY_BG_OPACITY || key == Prefs.KEY_LIGHT_THEME || key == null) {
             overlays?.style = prefs.overlayStyle
             if (key != null) return@OnSharedPreferenceChangeListener
@@ -151,6 +153,7 @@ class ScreenTranslateService : Service(), OverlayController.Listener {
                 toast(msg)
             }
         }
+        speech = SpeechController(uiContext)
         overlays = OverlayController(uiContext, this).also {
             it.style = prefs.overlayStyle
             it.showBubble()
@@ -226,6 +229,7 @@ class ScreenTranslateService : Service(), OverlayController.Listener {
                     toast("Không tìm thấy chữ cần dịch trên màn hình")
                 } else {
                     ov.showTranslations(blocks)
+                    speakBlocks(blocks, Languages.source(prefs.sourceCode))
                 }
             } catch (t: Throwable) {
                 Log.e(TAG, "overlay pass failed", t)
@@ -256,6 +260,7 @@ class ScreenTranslateService : Service(), OverlayController.Listener {
                 ov.setBusy(true)
                 val blocks = eng.processText(text, frame.scale, src, prefs.targetCode, prefs.onlineTranslate, script)
                 ov.setSubtitle(blocks, prefs.showOriginal)
+                speakBlocks(blocks, src)
                 ov.setSubtitleStatus(languageLabel())
             } finally {
                 frame.bitmap.recycle()
@@ -268,10 +273,34 @@ class ScreenTranslateService : Service(), OverlayController.Listener {
         }
     }
 
+    // ------------------------------------------------------------------- Đọc to
+
+    /**
+     * Đọc kết quả quét (bản dịch hoặc bản gốc, theo cài đặt) từ trên xuống dưới, trái sang phải.
+     * Với bản gốc ở chế độ Tự động, ngôn ngữ được nhận diện từ chính văn bản vừa quét.
+     */
+    private fun speakBlocks(blocks: List<TranslatedBlock>, src: SourceLanguage) {
+        val sp = speech ?: return
+        val eng = engine ?: return
+        if (!prefs.speakEnabled || blocks.isEmpty()) return
+        val translated = prefs.speakTranslated
+        val text = blocks
+            .sortedWith(compareBy<TranslatedBlock>({ it.screenRect.top }, { it.screenRect.left }))
+            .joinToString("\n") { if (translated) it.translated else it.original }
+        val target = prefs.targetCode
+        val rate = prefs.speechRatePct / 100f
+        val pitch = prefs.speechPitchPct / 100f
+        scope.launch {
+            val lang = if (translated) target else (src.code ?: eng.detect(text) ?: "en")
+            sp.speak(text, lang, prefs.voiceFor(lang), rate, pitch) { toast(it) }
+        }
+    }
+
     // ------------------------------------------------------------------- Sự kiện giao diện
 
     override fun onBubbleTap() {
         Log.i(TAG, "bubble tap, mode=${prefs.mode}, busy=$busy")
+        speech?.stop() // chạm mới → ngừng đọc kết quả cũ
         val ov = overlays ?: return
         when (prefs.mode) {
             TranslateMode.OVERLAY -> if (ov.isOverlayShown) ov.hideTranslations() else runOverlayPass()
@@ -313,6 +342,8 @@ class ScreenTranslateService : Service(), OverlayController.Listener {
     private fun stopEverything() {
         loopJob?.cancel()
         loopJob = null
+        speech?.shutdown()
+        speech = null
         prefs.sp.unregisterOnSharedPreferenceChangeListener(prefListener)
         overlays?.removeAll()
         overlays = null

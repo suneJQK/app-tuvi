@@ -59,6 +59,36 @@ class Prefs(context: Context) {
 
     val overlayStyle: OverlayStyle get() = OverlayStyle(textScale, bgOpacity / 100f, lightTheme)
 
+    /** Tự đọc to kết quả sau mỗi lần quét. */
+    var speakEnabled: Boolean
+        get() = sp.getBoolean(KEY_SPEAK, false)
+        set(v) = sp.edit().putBoolean(KEY_SPEAK, v).apply()
+
+    /** true = đọc bản dịch, false = đọc bản gốc (văn bản nhận diện trên màn hình). */
+    var speakTranslated: Boolean
+        get() = sp.getBoolean(KEY_SPEAK_TRANSLATED, true)
+        set(v) = sp.edit().putBoolean(KEY_SPEAK_TRANSLATED, v).apply()
+
+    /** Tốc độ đọc, phần trăm (50 – 200). */
+    var speechRatePct: Int
+        get() = sp.getInt(KEY_SPEECH_RATE, 100).coerceIn(50, 200)
+        set(v) = sp.edit().putInt(KEY_SPEECH_RATE, v).apply()
+
+    /** Cao độ giọng đọc, phần trăm (50 – 150). */
+    var speechPitchPct: Int
+        get() = sp.getInt(KEY_SPEECH_PITCH, 100).coerceIn(50, 150)
+        set(v) = sp.edit().putInt(KEY_SPEECH_PITCH, v).apply()
+
+    /** Tên giọng đã chọn cho một ngôn ngữ (null = giọng mặc định của máy). */
+    fun voiceFor(langCode: String): String? = sp.getString(KEY_VOICE_PREFIX + langCode, null)
+
+    fun setVoiceFor(langCode: String, voiceName: String?) {
+        val e = sp.edit()
+        if (voiceName == null) e.remove(KEY_VOICE_PREFIX + langCode)
+        else e.putString(KEY_VOICE_PREFIX + langCode, voiceName)
+        e.apply()
+    }
+
     fun resetDisplay() {
         sp.edit().remove(KEY_TEXT_SCALE).remove(KEY_BG_OPACITY).remove(KEY_LIGHT_THEME).apply()
     }
@@ -73,5 +103,12 @@ class Prefs(context: Context) {
         const val KEY_MODE = "mode"
         const val KEY_INTERVAL = "interval"
         const val KEY_SHOW_ORIGINAL = "show_original"
+
+        // Mọi khoá đọc to bắt đầu bằng "speech_" (dịch vụ bỏ qua khi đổi các khoá này)
+        const val KEY_SPEAK = "speech_on"
+        const val KEY_SPEAK_TRANSLATED = "speech_translated"
+        const val KEY_SPEECH_RATE = "speech_rate"
+        const val KEY_SPEECH_PITCH = "speech_pitch"
+        const val KEY_VOICE_PREFIX = "speech_voice_"
     }
 }

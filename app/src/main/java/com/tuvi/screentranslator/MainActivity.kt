@@ -30,6 +30,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var binding: ActivityMainBinding
     private lateinit var prefs: Prefs
     private val engine by lazy { TranslatorEngine() }
+    private lateinit var speech: SpeechController
 
     /** Hộp thoại hệ thống xin quyền ghi / cast màn hình (MediaProjection). */
     private val projectionLauncher =
@@ -56,10 +57,12 @@ class MainActivity : AppCompatActivity() {
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
         prefs = Prefs(this)
+        speech = SpeechController(this) { runOnUiThread { renderVoice() } }
 
         setupLanguagePickers()
         setupModeOptions()
         setupDisplayOptions()
+        setupSpeechOptions()
         setupGuide()
 
         binding.btnOverlayPermission.setOnClickListener { openOverlaySettings() }
@@ -142,6 +145,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         engine.close()
+        speech.shutdown()
         super.onDestroy()
     }
 
@@ -194,6 +198,7 @@ class MainActivity : AppCompatActivity() {
         binding.sourceLabel.text = if (src.code == null) "Tự động" else src.label
         binding.targetLabel.text = Languages.target(prefs.targetCode).label
         refreshModelStatus()
+        if (::speech.isInitialized) renderVoice()
     }
 
     private fun setupModeOptions() {
@@ -216,6 +221,102 @@ class MainActivity : AppCompatActivity() {
 
         binding.switchOriginal.isChecked = prefs.showOriginal
         binding.switchOriginal.setOnCheckedChangeListener { _, checked -> prefs.showOriginal = checked }
+    }
+
+    // ------------------------------------------------------------------ Đọc to
+
+    private fun setupSpeechOptions() {
+        binding.switchSpeak.isChecked = prefs.speakEnabled
+        binding.switchSpeak.setOnCheckedChangeListener { _, checked -> prefs.speakEnabled = checked }
+        binding.rowSpeak.setOnClickListener { binding.switchSpeak.toggle() }
+
+        binding.speakToggle.check(if (prefs.speakTranslated) R.id.btnSpeakTranslated else R.id.btnSpeakOriginal)
+        binding.speakToggle.addOnButtonCheckedListener { _, id, checked ->
+            if (!checked) return@addOnButtonCheckedListener
+            prefs.speakTranslated = id == R.id.btnSpeakTranslated
+            renderVoice()
+        }
+        binding.rowVoice.setOnClickListener { pickVoice() }
+
+        binding.sliderRate.value = prefs.speechRatePct.toFloat()
+        binding.txtRate.text = "${prefs.speechRatePct}%"
+        binding.sliderRate.addOnChangeListener { _, value, fromUser ->
+            binding.txtRate.text = "${value.toInt()}%"
+            if (fromUser) prefs.speechRatePct = value.toInt()
+        }
+        binding.sliderPitch.value = prefs.speechPitchPct.toFloat()
+        binding.txtPitch.text = "${prefs.speechPitchPct}%"
+        binding.sliderPitch.addOnChangeListener { _, value, fromUser ->
+            binding.txtPitch.text = "${value.toInt()}%"
+            if (fromUser) prefs.speechPitchPct = value.toInt()
+        }
+
+        binding.btnTestSpeech.setOnClickListener { playSample() }
+        renderVoice()
+    }
+
+    /** Ngôn ngữ dùng để đọc: bản dịch → ngôn ngữ đích; bản gốc → ngôn ngữ nguồn (null nếu Tự động). */
+    private fun speechLanguage(): String? =
+        if (prefs.speakTranslated) prefs.targetCode else prefs.sourceCode
+
+    private fun renderVoice() {
+        val lang = speechLanguage()
+        if (lang == null) {
+            binding.txtSpeechLang.text = "Bản gốc đang “Tự động”: sẽ tự nhận diện khi đọc"
+            binding.txtVoice.text = "Mặc định"
+            return
+        }
+        binding.txtSpeechLang.text = "Ngôn ngữ đọc: ${Languages.displayName(lang)}"
+        val voices = speech.voicesFor(lang)
+        binding.txtVoice.text = when {
+            !speech.isReady -> "Đang tải…"
+            voices.isEmpty() -> "Chưa có giọng"
+            else -> {
+                val chosen = prefs.voiceFor(lang)
+                val i = voices.indexOfFirst { it.name == chosen }
+                if (i >= 0) SpeechController.voiceLabel(i, voices[i]) else "Mặc định của máy"
+            }
+        }
+    }
+
+    private fun pickVoice() {
+        val lang = speechLanguage() ?: run {
+            Toast.makeText(this, "Hãy chọn ngôn ngữ nguồn cụ thể để chọn giọng đọc riêng", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val voices = speech.voicesFor(lang)
+        if (voices.isEmpty()) {
+            Toast.makeText(
+                this,
+                "Máy chưa có giọng đọc cho ${Languages.displayName(lang)}. Hãy cài thêm trong Cài đặt của máy.",
+                Toast.LENGTH_LONG,
+            ).show()
+            return
+        }
+        val labels = (listOf("Mặc định của máy") + voices.mapIndexed { i, v -> SpeechController.voiceLabel(i, v) })
+            .toTypedArray()
+        val current = (prefs.voiceFor(lang)?.let { n -> voices.indexOfFirst { it.name == n } } ?: -1) + 1
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Giọng đọc · ${Languages.displayName(lang)}")
+            .setSingleChoiceItems(labels, current) { dialog, which ->
+                prefs.setVoiceFor(lang, if (which == 0) null else voices[which - 1].name)
+                renderVoice()
+                playSample()
+                dialog.dismiss()
+            }
+            .setNegativeButton("Đóng", null)
+            .show()
+    }
+
+    private fun playSample() {
+        val lang = speechLanguage() ?: "en"
+        speech.speak(
+            SpeechController.sampleFor(lang),
+            lang,
+            prefs.voiceFor(lang),
+            prefs.speechRatePct / 100f,
+            prefs.speechPitchPct / 100f,
+        ) { Toast.makeText(this, it, Toast.LENGTH_LONG).show() }
     }
 
     // ------------------------------------------------------------------ Hiển thị bản dịch
