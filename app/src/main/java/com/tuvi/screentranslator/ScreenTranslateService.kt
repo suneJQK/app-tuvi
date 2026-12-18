@@ -23,9 +23,7 @@ import android.view.Display
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.core.app.NotificationCompat
-import android.content.BroadcastReceiver
-import android.content.IntentFilter
-import androidx.core.content.ContextCompat
+import android.os.PowerManager
 import androidx.core.content.IntentCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -84,10 +82,7 @@ class ScreenTranslateService : Service(), OverlayController.Listener {
     private var loopJob: Job? = null
     private var busy = false
     private var paused = false
-
-    /** Màn hình đang tắt: tạm dừng quét và đọc để tiết kiệm pin, bật lại thì tiếp tục. */
-    private var screenOff = false
-    private var screenReceiver: BroadcastReceiver? = null
+    private var wakeLock: PowerManager.WakeLock? = null
     private var lastSignature: String? = null
 
     private val projectionCallback = object : MediaProjection.Callback() {
@@ -166,7 +161,10 @@ class ScreenTranslateService : Service(), OverlayController.Listener {
             it.showBubble()
         }
         prefs.sp.registerOnSharedPreferenceChangeListener(prefListener)
-        registerScreenReceiver()
+        // Giữ CPU thức để vòng quét/đọc vẫn chạy khi màn hình tắt
+        wakeLock = (getSystemService(Context.POWER_SERVICE) as PowerManager)
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "ScreenTranslator:session")
+            .apply { setReferenceCounted(false); acquire() }
         _running.value = true
         applyMode()
     }
@@ -189,7 +187,7 @@ class ScreenTranslateService : Service(), OverlayController.Listener {
                     loopJob = scope.launch {
                         delay(400)
                         while (isActive) {
-                            if (!paused && !screenOff) runSubtitlePass(force = false)
+                            if (!paused) runSubtitlePass(force = false)
                             delay(prefs.intervalMs)
                         }
                     }
@@ -396,44 +394,6 @@ class ScreenTranslateService : Service(), OverlayController.Listener {
 
     override fun onCloseRequested() = stopEverything()
 
-    private fun registerScreenReceiver() {
-        if (screenReceiver != null) return
-        val receiver = object : BroadcastReceiver() {
-            override fun onReceive(context: Context, intent: Intent) {
-                when (intent.action) {
-                    Intent.ACTION_SCREEN_OFF -> {
-                        screenOff = true
-                        speech?.stop()
-                        overlays?.hideTranslations()
-                        overlays?.setSubtitleStatus("Đã tạm dừng khi tắt màn hình")
-                        Log.i(TAG, "screen off → paused")
-                    }
-                    Intent.ACTION_SCREEN_ON -> {
-                        screenOff = false
-                        lastSignature = null
-                        overlays?.setSubtitleStatus(if (paused) "Đã tạm dừng" else languageLabel())
-                        Log.i(TAG, "screen on → resumed")
-                    }
-                }
-            }
-        }
-        ContextCompat.registerReceiver(
-            this,
-            receiver,
-            IntentFilter().apply {
-                addAction(Intent.ACTION_SCREEN_OFF)
-                addAction(Intent.ACTION_SCREEN_ON)
-            },
-            ContextCompat.RECEIVER_NOT_EXPORTED,
-        )
-        screenReceiver = receiver
-    }
-
-    private fun unregisterScreenReceiver() {
-        screenReceiver?.let { runCatching { unregisterReceiver(it) } }
-        screenReceiver = null
-    }
-
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         capturer?.refreshSize()
@@ -449,8 +409,8 @@ class ScreenTranslateService : Service(), OverlayController.Listener {
         speech?.shutdown()
         speech = null
         prefs.sp.unregisterOnSharedPreferenceChangeListener(prefListener)
-        unregisterScreenReceiver()
-        screenOff = false
+        wakeLock?.let { if (it.isHeld) it.release() }
+        wakeLock = null
         overlays?.removeAll()
         overlays = null
         capturer?.release()

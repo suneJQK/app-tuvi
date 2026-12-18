@@ -67,6 +67,7 @@ class MainActivity : AppCompatActivity() {
         setupGuide()
 
         binding.btnOverlayPermission.setOnClickListener { openOverlaySettings() }
+        binding.btnBatteryPermission.setOnClickListener { requestIgnoreBattery() }
         binding.btnDownload.setOnClickListener { downloadModels() }
         binding.btnStart.setOnClickListener {
             if (ScreenTranslateService.running.value) ScreenTranslateService.stop(this) else startFlow()
@@ -104,6 +105,8 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         binding.cardOverlayPermission.visibility =
             if (canDrawOverlays()) View.GONE else View.VISIBLE
+        binding.cardBatteryPermission.visibility =
+            if (isIgnoringBattery()) View.GONE else View.VISIBLE
         refreshModelStatus()
     }
 
@@ -528,6 +531,25 @@ class MainActivity : AppCompatActivity() {
             mpm.createScreenCaptureIntent()
         }
         projectionLauncher.launch(intent)
+    }
+
+    private fun isIgnoringBattery(): Boolean {
+        val pm = getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
+        return pm.isIgnoringBatteryOptimizations(packageName)
+    }
+
+    /** Hỏi người dùng bỏ tối ưu pin cho ứng dụng để dịch vụ không bị tạm dừng khi màn hình tắt. */
+    private fun requestIgnoreBattery() {
+        try {
+            startActivity(
+                Intent(
+                    android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                    Uri.parse("package:$packageName"),
+                )
+            )
+        } catch (_: android.content.ActivityNotFoundException) {
+            startActivity(Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+        }
     }
 
     private fun canDrawOverlays() =

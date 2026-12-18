@@ -33,7 +33,8 @@ Ngôn ngữ đích mặc định: **Tiếng Việt**.
 3. Cấp quyền **Hiển thị trên ứng dụng khác**.
 4. Bấm **Bắt đầu dịch màn hình** → khi Android hỏi quyền ghi / truyền màn hình, chọn **Toàn bộ màn hình**.
 5. Mở ứng dụng cần dịch và chạm bong bóng nổi.
-6. Tắt bằng nút **Dừng** trên thông báo, nút ✕ trên khung phụ đề hoặc trong ứng dụng.
+6. Nên bấm **Cho phép** ở thẻ “Cho phép chạy nền” để ứng dụng không bị hệ thống tạm dừng khi tắt màn hình.
+7. Tắt bằng nút **Dừng** trên thông báo, nút ✕ trên khung phụ đề hoặc trong ứng dụng.
 
 > Lần đầu dùng một ngôn ngữ cần Internet để tải gói dịch (~30MB/ngôn ngữ). Có thể bấm
 > “Tải trước gói ngôn ngữ” để chuẩn bị sẵn và dùng hoàn toàn ngoại tuyến.
