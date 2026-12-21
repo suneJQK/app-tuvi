@@ -1,6 +1,7 @@
 package com.tuvi.screentranslator
 
 import android.content.Context
+import android.view.ContextThemeWrapper
 import android.graphics.PixelFormat
 import android.graphics.RectF
 import android.os.Build
@@ -20,13 +21,16 @@ class ScanRegionEditor(
     private val onClosed: (() -> Unit)? = null,
 ) {
     private val wm = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+
+    /** Gắn theme Material của ứng dụng rõ ràng; thiếu bước này MaterialButton báo lỗi theme trên một số máy. */
+    private val themed = ContextThemeWrapper(context, R.style.Theme_ScreenTranslator)
     private var view: View? = null
 
     val isShowing: Boolean get() = view != null
 
     fun show() {
         if (view != null) return
-        val v = LayoutInflater.from(context).inflate(R.layout.overlay_scan_region, null)
+        val v = LayoutInflater.from(themed).inflate(R.layout.overlay_scan_region, null)
         val region = v.findViewById<ScanRegionView>(R.id.regionView)
         region.setRegion(prefs.scanRegion ?: RectF(0f, 0f, 1f, 1f))
 
