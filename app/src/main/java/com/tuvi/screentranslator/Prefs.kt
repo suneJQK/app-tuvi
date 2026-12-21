@@ -2,6 +2,7 @@ package com.tuvi.screentranslator
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.graphics.RectF
 
 enum class TranslateMode {
     /** Chạm bong bóng → chụp màn hình → phủ bản dịch lên đúng vị trí chữ gốc. */
@@ -82,6 +83,22 @@ class Prefs(context: Context) {
         get() = sp.getInt(KEY_SPEECH_PITCH, 100).coerceIn(50, 150)
         set(v) = sp.edit().putInt(KEY_SPEECH_PITCH, v).apply()
 
+    /**
+     * Vùng quét tuỳ chỉnh, tỉ lệ 0–1 theo kích thước màn hình (left, top, right, bottom).
+     * null = quét toàn màn hình.
+     */
+    var scanRegion: RectF?
+        get() = sp.getString(KEY_SCAN_REGION, null)
+            ?.split(",")?.mapNotNull { it.toFloatOrNull() }
+            ?.takeIf { it.size == 4 }
+            ?.let { RectF(it[0], it[1], it[2], it[3]) }
+        set(v) {
+            val e = sp.edit()
+            if (v == null) e.remove(KEY_SCAN_REGION)
+            else e.putString(KEY_SCAN_REGION, "${v.left},${v.top},${v.right},${v.bottom}")
+            e.apply()
+        }
+
     /** Tên giọng đã chọn cho một ngôn ngữ (null = giọng mặc định của máy). */
     fun voiceFor(langCode: String): String? = sp.getString(KEY_VOICE_PREFIX + langCode, null)
 
@@ -113,5 +130,6 @@ class Prefs(context: Context) {
         const val KEY_SPEECH_RATE = "speech_rate"
         const val KEY_SPEECH_PITCH = "speech_pitch"
         const val KEY_VOICE_PREFIX = "speech_voice_"
+        const val KEY_SCAN_REGION = "scan_region"
     }
 }

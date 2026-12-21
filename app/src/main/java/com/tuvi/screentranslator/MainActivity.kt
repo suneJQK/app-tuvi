@@ -68,6 +68,14 @@ class MainActivity : AppCompatActivity() {
 
         binding.btnOverlayPermission.setOnClickListener { openOverlaySettings() }
         binding.btnBatteryPermission.setOnClickListener { requestIgnoreBattery() }
+        binding.btnScanRegion.setOnClickListener {
+            if (!canDrawOverlays()) {
+                openOverlaySettings()
+                return@setOnClickListener
+            }
+            ScanRegionEditor(applicationContext, prefs) { renderScanRegion() }.show()
+        }
+        renderScanRegion()
         binding.btnDownload.setOnClickListener { downloadModels() }
         binding.btnStart.setOnClickListener {
             if (ScreenTranslateService.running.value) ScreenTranslateService.stop(this) else startFlow()
@@ -531,6 +539,12 @@ class MainActivity : AppCompatActivity() {
             mpm.createScreenCaptureIntent()
         }
         projectionLauncher.launch(intent)
+    }
+
+    private fun renderScanRegion() {
+        binding.txtScanRegion.text = ScanRegionView.scanRegionLabel(prefs.scanRegion).let {
+            if (prefs.scanRegion == null) "Toàn màn hình" else "Khu vực $it"
+        }
     }
 
     private fun isIgnoringBattery(): Boolean {

@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.PixelFormat
+import android.graphics.RectF
 import android.graphics.Rect
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
@@ -22,8 +23,11 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-/** Một khung hình chụp được từ màn hình. [scale] = kích thước bitmap / kích thước màn hình thật. */
-class CapturedFrame(val bitmap: Bitmap, val scale: Float)
+/**
+ * Một khung hình chụp được từ màn hình. [scale] = kích thước bitmap / kích thước màn hình thật.
+ * [originX]/[originY] = vị trí góc trên-trái của ảnh đã cắt trên màn hình thật (px).
+ */
+class CapturedFrame(val bitmap: Bitmap, val scale: Float, val originX: Int = 0, val originY: Int = 0)
 
 /**
  * Nhận luồng hình ảnh màn hình qua MediaProjection (cùng cơ chế với ghi màn hình / cast màn hình):
@@ -83,13 +87,14 @@ class ScreenCapturer(
      * Lấy khung hình mới nhất dưới dạng Bitmap. Các vùng trong [maskScreenRects] (toạ độ màn hình
      * thật, ví dụ cửa sổ nổi của chính app) được tô đen để OCR không đọc lại bản dịch.
      */
-    suspend fun capture(maskScreenRects: List<Rect> = emptyList()): CapturedFrame? =
+    /** Chụp màn hình; nếu có [region] (tỉ lệ 0–1 theo màn hình) thì chỉ trả về phần trong vùng đó. */
+    suspend fun capture(maskScreenRects: List<Rect> = emptyList(), region: RectF? = null): CapturedFrame? =
         suspendCancellableCoroutine { cont ->
             handler.post {
                 val frame = try {
                     synchronized(lock) { latestImage?.let { imageToBitmap(it) } }
                         ?.also { applyMask(it, maskScreenRects) }
-                        ?.let { CapturedFrame(it, scale) }
+                        ?.let { cropToRegion(it, region) }
                 } catch (t: Throwable) {
                     Log.e(TAG, "capture failed", t)
                     null
@@ -174,6 +179,19 @@ class ScreenCapturer(
         android.graphics.Canvas(cropped).drawBitmap(padded, 0f, 0f, null)
         padded.recycle()
         return cropped
+    }
+
+    /** Cắt bitmap theo vùng quét. Bitmap gốc được giải phóng khi đã cắt. */
+    private fun cropToRegion(full: Bitmap, region: RectF?): CapturedFrame {
+        if (region == null) return CapturedFrame(full, scale)
+        val l = (region.left * full.width).roundToInt().coerceIn(0, full.width - 1)
+        val t = (region.top * full.height).roundToInt().coerceIn(0, full.height - 1)
+        val r = (region.right * full.width).roundToInt().coerceIn(l + 1, full.width)
+        val b = (region.bottom * full.height).roundToInt().coerceIn(t + 1, full.height)
+        if (l == 0 && t == 0 && r == full.width && b == full.height) return CapturedFrame(full, scale)
+        val cropped = Bitmap.createBitmap(full, l, t, r - l, b - t)
+        full.recycle()
+        return CapturedFrame(cropped, scale, (l / scale).roundToInt(), (t / scale).roundToInt())
     }
 
     private fun applyMask(bitmap: Bitmap, rects: List<Rect>) {

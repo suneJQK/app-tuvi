@@ -23,6 +23,7 @@ import android.view.Display
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.core.app.NotificationCompat
+import android.graphics.Rect
 import android.os.PowerManager
 import androidx.core.content.IntentCompat
 import kotlinx.coroutines.CoroutineScope
@@ -49,6 +50,7 @@ class ScreenTranslateService : Service(), OverlayController.Listener {
 
         const val ACTION_START = "com.tuvi.screentranslator.START"
         const val ACTION_STOP = "com.tuvi.screentranslator.STOP"
+        const val ACTION_EDIT_REGION = "com.tuvi.screentranslator.EDIT_REGION"
         const val EXTRA_RESULT_CODE = "result_code"
         const val EXTRA_RESULT_DATA = "result_data"
 
@@ -83,6 +85,7 @@ class ScreenTranslateService : Service(), OverlayController.Listener {
     private var busy = false
     private var paused = false
     private var wakeLock: PowerManager.WakeLock? = null
+    private var regionEditor: ScanRegionEditor? = null
     private var lastSignature: String? = null
 
     private val projectionCallback = object : MediaProjection.Callback() {
@@ -114,6 +117,10 @@ class ScreenTranslateService : Service(), OverlayController.Listener {
         when (intent?.action) {
             ACTION_STOP -> {
                 stopEverything()
+                return START_NOT_STICKY
+            }
+            ACTION_EDIT_REGION -> {
+                if (projection != null) showRegionEditor()
                 return START_NOT_STICKY
             }
             ACTION_START -> {
@@ -215,7 +222,7 @@ class ScreenTranslateService : Service(), OverlayController.Listener {
                 ov.setBubbleVisible(false)
                 delay(300) // chờ khung hình mới (không còn lớp phủ cũ / bong bóng)
                 val frame = try {
-                    capturer?.capture(ov.ownWindowRects())
+                    capturer?.capture(ov.ownWindowRects(), prefs.scanRegion)
                 } finally {
                     ov.setBubbleVisible(true)
                     ov.setBusy(true)
@@ -225,8 +232,10 @@ class ScreenTranslateService : Service(), OverlayController.Listener {
                     toast("Chưa nhận được hình ảnh màn hình, thử lại sau giây lát")
                     return@launch
                 }
+                engine?.let { prepareEngine(it, frame) }
                 val blocks = try {
-                    engine?.process(frame, Languages.source(prefs.sourceCode), prefs.targetCode, prefs.onlineTranslate).orEmpty()
+                    val raw = engine?.process(frame, Languages.source(prefs.sourceCode), prefs.targetCode, prefs.onlineTranslate).orEmpty()
+                    shiftToScreen(raw, frame)
                 } finally {
                     frame.bitmap.recycle()
                 }
@@ -254,9 +263,10 @@ class ScreenTranslateService : Service(), OverlayController.Listener {
         if (busy) return
         busy = true
         try {
-            val frame = capturer?.capture(ov.ownWindowRects()) ?: return
+            val frame = capturer?.capture(ov.ownWindowRects(), prefs.scanRegion) ?: return
             val src = Languages.source(prefs.sourceCode)
             val eng = engine ?: return
+            prepareEngine(eng, frame)
             try {
                 // OCR trước, chỉ dịch khi nội dung màn hình thay đổi
                 val (text, script) = eng.recognizeFor(frame.bitmap, src, forceDetect = force)
@@ -264,7 +274,10 @@ class ScreenTranslateService : Service(), OverlayController.Listener {
                 if (!force && signature == lastSignature) return
                 lastSignature = signature
                 ov.setBusy(true)
-                val blocks = eng.processText(text, frame.scale, src, prefs.targetCode, prefs.onlineTranslate, script)
+                val blocks = shiftToScreen(
+                    eng.processText(text, frame.scale, src, prefs.targetCode, prefs.onlineTranslate, script),
+                    frame,
+                )
                 ov.setSubtitle(blocks, prefs.showOriginal)
                 speakBlocks(blocks, src)
                 ov.setSubtitleStatus(languageLabel())
@@ -293,7 +306,7 @@ class ScreenTranslateService : Service(), OverlayController.Listener {
                 ov.setBubbleVisible(false)
                 delay(300)
                 val frame = try {
-                    capturer?.capture(ov.ownWindowRects())
+                    capturer?.capture(ov.ownWindowRects(), prefs.scanRegion)
                 } finally {
                     ov.setBubbleVisible(true)
                     ov.setBusy(true)
@@ -304,6 +317,7 @@ class ScreenTranslateService : Service(), OverlayController.Listener {
                 }
                 val src = Languages.source(prefs.sourceCode)
                 val eng = engine ?: return@launch
+                prepareEngine(eng, frame)
                 val spoken = try {
                     val (text, script) = eng.recognizeFor(frame.bitmap, src, forceDetect = true)
                     SegmentBuilder.build(text, script, 1f / frame.scale, eng.ignoreTopPx)
@@ -329,6 +343,33 @@ class ScreenTranslateService : Service(), OverlayController.Listener {
                 ov.setBusy(false)
                 busy = false
             }
+        }
+    }
+
+    /**
+     * Thanh trạng thái nằm ngoài vùng quét thì không cần bỏ qua nữa; nếu vùng quét bắt đầu
+     * dưới thanh trạng thái thì phải đổi ngưỡng về hệ toạ độ của ảnh đã cắt.
+     */
+    private fun prepareEngine(eng: TranslatorEngine, frame: CapturedFrame) {
+        eng.ignoreTopPx = maxOf(0, statusBarHeight() + 2 - frame.originY)
+    }
+
+    /** Đổi toạ độ chữ từ ảnh đã cắt về toạ độ màn hình thật. */
+    private fun shiftToScreen(blocks: List<TranslatedBlock>, frame: CapturedFrame): List<TranslatedBlock> {
+        if (frame.originX == 0 && frame.originY == 0) return blocks
+        return blocks.map {
+            it.copy(screenRect = Rect(it.screenRect).apply { offset(frame.originX, frame.originY) })
+        }
+    }
+
+    /** Mở khung chỉnh vùng quét ngay trên màn hình đang dùng (bấm từ thông báo). */
+    private fun showRegionEditor() {
+        val ed = regionEditor ?: ScanRegionEditor(uiContext, prefs) { regionEditor = null }.also { regionEditor = it }
+        try {
+            ed.show()
+        } catch (t: Throwable) {
+            Log.e(TAG, "cannot show region editor", t)
+            toast("Cần cấp quyền hiển thị nổi để chỉnh vùng quét")
         }
     }
 
@@ -408,6 +449,8 @@ class ScreenTranslateService : Service(), OverlayController.Listener {
         loopJob = null
         speech?.shutdown()
         speech = null
+        regionEditor?.close()
+        regionEditor = null
         prefs.sp.unregisterOnSharedPreferenceChangeListener(prefListener)
         wakeLock?.let { if (it.isHeld) it.release() }
         wakeLock = null
@@ -456,11 +499,15 @@ class ScreenTranslateService : Service(), OverlayController.Listener {
         val openPi = PendingIntent.getActivity(
             this, 2, Intent(this, MainActivity::class.java), piFlags
         )
+        val regionPi = PendingIntent.getService(
+            this, 3, Intent(this, ScreenTranslateService::class.java).setAction(ACTION_EDIT_REGION), piFlags
+        )
         val notification: Notification = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle("Đang dịch màn hình")
             .setContentText("Chạm bong bóng nổi để dịch · nhấn giữ để mở cài đặt")
             .setContentIntent(openPi)
+            .addAction(R.drawable.ic_layers, "Vùng quét", regionPi)
             .addAction(R.drawable.ic_close, "Dừng", stopPi)
             .setOngoing(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
