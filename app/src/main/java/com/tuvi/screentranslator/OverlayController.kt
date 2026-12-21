@@ -55,6 +55,8 @@ class OverlayController(
     private var overlay: TranslationOverlayView? = null
     private var panel: View? = null
     private var panelParams: WindowManager.LayoutParams? = null
+    private var regionFrame: View? = null
+    private var regionRect: Rect? = null
 
     val isOverlayShown: Boolean get() = overlay != null
 
@@ -327,7 +329,59 @@ class OverlayController(
             v.getLocationOnScreen(loc)
             out += Rect(loc[0], loc[1], loc[0] + v.width, loc[1] + v.height)
         }
+        // Chỉ loại 4 dải viền của khung vùng quét, phần bên trong vẫn được quét
+        regionRect?.takeIf { regionFrame?.isAttachedToWindow == true }?.let { r ->
+            val e = dp(ScanRegionFrame.FRAME_DP.toInt().coerceAtLeast(1))
+            out += Rect(r.left, r.top, r.right, r.top + e)
+            out += Rect(r.left, r.bottom - e, r.right, r.bottom)
+            out += Rect(r.left, r.top, r.left + e, r.bottom)
+            out += Rect(r.right - e, r.top, r.right, r.bottom)
+        }
         return out
+    }
+
+    /**
+     * Hiện hoặc ẩn khung vùng quét. Khung chỉ vẽ viền và không nhận chạm.
+     * [region] = tỉ lệ 0–1 theo màn hình, null = toàn màn hình.
+     */
+    fun setRegionFrame(show: Boolean, region: android.graphics.RectF?) {
+        if (!show) {
+            regionFrame?.let { safeRemove(it) }
+            regionFrame = null
+            regionRect = null
+            return
+        }
+        val dm = context.resources.displayMetrics
+        val r = region ?: android.graphics.RectF(0f, 0f, 1f, 1f)
+        val rect = Rect(
+            (r.left * dm.widthPixels).toInt(),
+            (r.top * dm.heightPixels).toInt(),
+            (r.right * dm.widthPixels).toInt(),
+            (r.bottom * dm.heightPixels).toInt(),
+        )
+        regionRect = rect
+        val params = WindowManager.LayoutParams(
+            rect.width(),
+            rect.height(),
+            windowType,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            PixelFormat.TRANSLUCENT,
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            x = rect.left
+            y = rect.top
+        }
+        val existing = regionFrame
+        if (existing != null) {
+            safeUpdate(existing, params)
+        } else {
+            val v = ScanRegionFrame(context)
+            wm.addView(v, params)
+            regionFrame = v
+        }
     }
 
     fun onConfigurationChanged() {
@@ -343,6 +397,9 @@ class OverlayController(
         bubble?.let { safeRemove(it) }
         bubble = null
         bubbleParams = null
+        regionFrame?.let { safeRemove(it) }
+        regionFrame = null
+        regionRect = null
     }
 
     private fun safeUpdate(v: View, p: WindowManager.LayoutParams) {

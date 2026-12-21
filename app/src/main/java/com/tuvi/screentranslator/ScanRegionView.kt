@@ -224,3 +224,38 @@ class ScanRegionView @JvmOverloads constructor(
         }
     }
 }
+
+/** Khung chỉ vẽ viền vùng quét khi đang dịch; không nhận chạm để không chặn ứng dụng bên dưới. */
+class ScanRegionFrame(context: Context) : View(context) {
+
+    private val density = resources.displayMetrics.density
+    private val border = android.graphics.Paint().apply {
+        color = 0xFF2563EB.toInt()
+        style = android.graphics.Paint.Style.STROKE
+        strokeWidth = FRAME_DP * density
+        isAntiAlias = true
+    }
+    private val labelBg = android.graphics.Paint().apply { color = 0xCC2563EB.toInt() }
+    private val labelText = android.graphics.Paint().apply {
+        color = android.graphics.Color.WHITE
+        textSize = 11f * density
+        isAntiAlias = true
+    }
+
+    override fun onDraw(c: Canvas) {
+        val half = border.strokeWidth / 2f
+        c.drawRect(half, half, width - half, height - half, border)
+        val label = "Vùng quét"
+        val pad = 4f * density
+        val tw = labelText.measureText(label)
+        val lx = half
+        val ly = half
+        c.drawRoundRect(lx, ly, lx + tw + 2 * pad, ly + labelText.textSize + 2 * pad, 4f * density, 4f * density, labelBg)
+        c.drawText(label, lx + pad, ly + pad + labelText.textSize * 0.9f, labelText)
+    }
+
+    companion object {
+        /** Độ dày viền (dp) – cũng là dải được loại khỏi ảnh chụp. */
+        const val FRAME_DP = 3f
+    }
+}

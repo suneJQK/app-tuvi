@@ -86,6 +86,7 @@ class ScreenTranslateService : Service(), OverlayController.Listener {
     private var paused = false
     private var wakeLock: PowerManager.WakeLock? = null
     private var regionEditor: ScanRegionEditor? = null
+    private var quickPanel: QuickPanel? = null
     private var lastSignature: String? = null
 
     private val projectionCallback = object : MediaProjection.Callback() {
@@ -97,6 +98,7 @@ class ScreenTranslateService : Service(), OverlayController.Listener {
 
     private val prefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key != null && key.startsWith("speech_")) return@OnSharedPreferenceChangeListener
+        overlays?.setRegionFrame(prefs.showScanRegion, prefs.scanRegion)
         if (key == Prefs.KEY_TEXT_SCALE || key == Prefs.KEY_BG_OPACITY || key == Prefs.KEY_LIGHT_THEME || key == null) {
             overlays?.style = prefs.overlayStyle
             if (key != null) return@OnSharedPreferenceChangeListener
@@ -166,6 +168,7 @@ class ScreenTranslateService : Service(), OverlayController.Listener {
         overlays = OverlayController(uiContext, this).also {
             it.style = prefs.overlayStyle
             it.showBubble()
+            it.setRegionFrame(prefs.showScanRegion, prefs.scanRegion)
         }
         prefs.sp.registerOnSharedPreferenceChangeListener(prefListener)
         // Giữ CPU thức để vòng quét/đọc vẫn chạy khi màn hình tắt
@@ -413,12 +416,27 @@ class ScreenTranslateService : Service(), OverlayController.Listener {
         }
     }
 
+    /** Bấm giữ bong bóng → bảng tùy chỉnh nhanh (chạm lần nữa để đóng). */
     override fun onBubbleLongPress() {
         overlays?.hideTranslations()
-        startActivity(
-            Intent(this, MainActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-        )
+        quickPanel?.let { if (it.isShowing) { it.close(); return } }
+        val panel = QuickPanel(uiContext, prefs, object : QuickPanel.Callbacks {
+            override fun onEditRegion() = showRegionEditor()
+            override fun onOpenSettings() {
+                startActivity(
+                    Intent(this@ScreenTranslateService, MainActivity::class.java)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                )
+            }
+            override fun onClosed() = Unit
+        })
+        quickPanel = panel
+        try {
+            panel.show()
+        } catch (t: Throwable) {
+            Log.e(TAG, "cannot show quick panel", t)
+            toast("Cần cấp quyền hiển thị nổi để mở tùy chỉnh nhanh")
+        }
     }
 
     override fun onOverlayDismissed() = Unit
@@ -439,6 +457,7 @@ class ScreenTranslateService : Service(), OverlayController.Listener {
         super.onConfigurationChanged(newConfig)
         capturer?.refreshSize()
         overlays?.onConfigurationChanged()
+        overlays?.setRegionFrame(prefs.showScanRegion, prefs.scanRegion)
         lastSignature = null
     }
 
@@ -451,6 +470,8 @@ class ScreenTranslateService : Service(), OverlayController.Listener {
         speech = null
         regionEditor?.close()
         regionEditor = null
+        quickPanel?.close()
+        quickPanel = null
         prefs.sp.unregisterOnSharedPreferenceChangeListener(prefListener)
         wakeLock?.let { if (it.isHeld) it.release() }
         wakeLock = null

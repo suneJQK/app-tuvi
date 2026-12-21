@@ -76,6 +76,9 @@ class MainActivity : AppCompatActivity() {
             ScanRegionEditor(applicationContext, prefs) { renderScanRegion() }.show()
         }
         renderScanRegion()
+        binding.switchShowRegion.isChecked = prefs.showScanRegion
+        binding.switchShowRegion.setOnCheckedChangeListener { _, checked -> prefs.showScanRegion = checked }
+        binding.rowShowRegion.setOnClickListener { binding.switchShowRegion.toggle() }
         binding.btnDownload.setOnClickListener { downloadModels() }
         binding.btnStart.setOnClickListener {
             if (ScreenTranslateService.running.value) ScreenTranslateService.stop(this) else startFlow()

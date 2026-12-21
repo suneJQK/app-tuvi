@@ -22,6 +22,7 @@ mạng xã hội, ứng dụng nước ngoài…) bằng chức năng **ghi màn
 | 🔊 Đọc to kết quả | Quét xong tự đọc bản dịch hoặc bản gốc bằng bộ TTS của máy; chọn giọng đọc theo ngôn ngữ, chỉnh tốc độ và cao độ, có nút nghe thử |
 | 📖 Chế độ Chỉ đọc | Chạm bong bóng để quét chữ trên màn hình và đọc to bản gốc, không dịch và không cần Internet |
 | 🎯 Vùng quét tuỳ chỉnh | Kéo, đổi kích thước cạnh / góc hoặc dùng hai ngón để phóng to / thu nhỏ khung quét; chỉnh từ thẻ “Vùng quét” hoặc nút “Vùng quét” trên thông báo |
+| ⚡ Tùy chỉnh nhanh | Bấm giữ bong bóng để đổi chế độ, bật/tắt tự đọc, hiện/ẩn khung vùng quét, chỉnh vùng quét |
 | 🔄 Xoay màn hình | Tự đổi kích thước vùng chụp khi xoay ngang/dọc |
 
 Ngôn ngữ đích mặc định: **Tiếng Việt**.

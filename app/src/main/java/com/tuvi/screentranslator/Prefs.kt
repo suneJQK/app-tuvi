@@ -83,6 +83,11 @@ class Prefs(context: Context) {
         get() = sp.getInt(KEY_SPEECH_PITCH, 100).coerceIn(50, 150)
         set(v) = sp.edit().putInt(KEY_SPEECH_PITCH, v).apply()
 
+    /** Hiện khung vùng quét trên màn hình khi đang dịch. */
+    var showScanRegion: Boolean
+        get() = sp.getBoolean(KEY_SHOW_REGION, false)
+        set(v) = sp.edit().putBoolean(KEY_SHOW_REGION, v).apply()
+
     /**
      * Vùng quét tuỳ chỉnh, tỉ lệ 0–1 theo kích thước màn hình (left, top, right, bottom).
      * null = quét toàn màn hình.
@@ -131,5 +136,6 @@ class Prefs(context: Context) {
         const val KEY_SPEECH_PITCH = "speech_pitch"
         const val KEY_VOICE_PREFIX = "speech_voice_"
         const val KEY_SCAN_REGION = "scan_region"
+        const val KEY_SHOW_REGION = "show_region"
     }
 }
