@@ -91,7 +91,30 @@ class ScreenTranslateService : Service(), OverlayController.Listener {
 
     private val projectionCallback = object : MediaProjection.Callback() {
         override fun onStop() {
-            Log.i(TAG, "MediaProjection stopped by system/user")
+            Log.i(TAG, "MediaProjection stopped (user, status bar, or screen lock)")
+            onProjectionLost()
+        }
+    }
+
+    /**
+     * Hệ thống đã dừng ghi màn hình (khoá màn hình, hoặc bấm “Dừng” ở thanh trạng thái).
+     * Android không cho ghi tiếp khi màn hình khoá nên dừng quét. Nếu đang đọc thì để đọc nốt
+     * rồi mới tắt dịch vụ; muốn quét lại thì mở khoá và bấm “Bắt đầu”.
+     */
+    private fun onProjectionLost() {
+        loopJob?.cancel()
+        loopJob = null
+        capturer?.release()
+        capturer = null
+        projection = null
+        lastSignature = null
+        overlays?.hideTranslations()
+        _running.value = false
+        val sp = speech
+        if (sp != null && sp.isSpeaking) {
+            toast("Đã dừng ghi màn hình. Đang đọc nốt, mở khoá và bấm Bắt đầu để quét lại.")
+            sp.onIdle = { stopEverything() }
+        } else {
             stopEverything()
         }
     }
@@ -149,6 +172,9 @@ class ScreenTranslateService : Service(), OverlayController.Listener {
     }
 
     private fun startSession(resultCode: Int, data: Intent) {
+        // Còn sót lại từ phiên trước (đang đọc nốt): gỡ để không tạo bong bóng trùng
+        overlays?.removeAll()
+        overlays = null
         val mpm = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
         val mp = mpm.getMediaProjection(resultCode, data)
             ?: throw IllegalStateException("MediaProjection = null")

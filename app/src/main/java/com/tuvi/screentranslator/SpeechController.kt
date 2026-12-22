@@ -1,7 +1,10 @@
 package com.tuvi.screentranslator
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import android.speech.tts.Voice
 import android.util.Log
 import java.util.Locale
@@ -17,6 +20,7 @@ class SpeechController(context: Context, private val onReady: (() -> Unit)? = nu
     private var tts: TextToSpeech? = TextToSpeech(context.applicationContext) { status ->
         ready = status == TextToSpeech.SUCCESS
         if (ready) {
+            tts?.setOnUtteranceProgressListener(progress)
             pending?.invoke()
             pending = null
             onReady?.invoke()
@@ -26,6 +30,26 @@ class SpeechController(context: Context, private val onReady: (() -> Unit)? = nu
     }
 
     val isReady: Boolean get() = ready
+
+    /** Gọi một lần khi đọc xong hoặc bị dừng (dùng để dọn dịch vụ sau khi đọc nốt). */
+    var onIdle: (() -> Unit)? = null
+
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val progress = object : UtteranceProgressListener() {
+        override fun onStart(utteranceId: String?) = Unit
+        override fun onDone(utteranceId: String?) = idle()
+        @Deprecated("Deprecated in Java")
+        override fun onError(utteranceId: String?) = idle()
+        override fun onStop(utteranceId: String?, interrupted: Boolean) = idle()
+    }
+
+    private fun idle() {
+        mainHandler.post {
+            val cb = onIdle
+            onIdle = null
+            cb?.invoke()
+        }
+    }
 
     /** Danh sách giọng của máy cho ngôn ngữ [langCode], sắp xếp theo tên để ổn định. */
     fun voicesFor(langCode: String): List<Voice> {
@@ -82,6 +106,7 @@ class SpeechController(context: Context, private val onReady: (() -> Unit)? = nu
 
     fun shutdown() {
         pending = null
+        onIdle = null
         tts?.stop()
         tts?.shutdown()
         tts = null
