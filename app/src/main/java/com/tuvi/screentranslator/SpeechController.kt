@@ -20,7 +20,6 @@ class SpeechController(context: Context, private val onReady: (() -> Unit)? = nu
     private var tts: TextToSpeech? = TextToSpeech(context.applicationContext) { status ->
         ready = status == TextToSpeech.SUCCESS
         if (ready) {
-            tts?.setOnUtteranceProgressListener(progress)
             pending?.invoke()
             pending = null
             onReady?.invoke()
@@ -41,6 +40,11 @@ class SpeechController(context: Context, private val onReady: (() -> Unit)? = nu
         @Deprecated("Deprecated in Java")
         override fun onError(utteranceId: String?) = idle()
         override fun onStop(utteranceId: String?, interrupted: Boolean) = idle()
+    }
+
+    init {
+        // Sau khi tts đã được tạo; listener nhận sự kiện đọc xong / bị dừng
+        tts?.setOnUtteranceProgressListener(progress)
     }
 
     private fun idle() {
